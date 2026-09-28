@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kinetic Lyric Live Visualizer</title>
+  <style>
+    :root {
+      --deep-slate: #0F172A;
+      --slate-surface: #1E293B;
+      --signal-teal: #0D9488;
+      --signal-teal-hover: #0F766E;
+      --resonant-amber: #D97706;
+      --chalk-white: #F8FAFC;
+      --slate-muted: #94A3B8;
+      --border-color: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      background: var(--deep-slate);
+      color: var(--chalk-white);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "DejaVu Sans", sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #canvas {
+      width: 100vw;
+      height: 100vh;
+      image-rendering: pixelated;
+      display: block;
+      background: var(--deep-slate);
+    }
+
+    #hud {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--border-color);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+      padding: 20px;
+      border-radius: 10px;
+      backdrop-filter: blur(12px);
+      width: 340px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #hud.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px);
+    }
+
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 12px;
+    }
+
+    .hud-close-btn {
+      background: rgba(51, 65, 85, 0.6);
+      border: 1px solid var(--border-color);
+      color: var(--chalk-white);
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .hud-close-btn:hover {
+      background: var(--signal-teal);
+      border-color: var(--signal-teal);
+    }
+    .hud-close-btn:active {
+      transform: scale(0.92);
+    }
+
+    #restoreHudBtn {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 45;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--signal-teal);
+      color: var(--chalk-white);
+      padding: 10px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(10px);
+      transition: background 0.15s, transform 0.1s;
+    }
+    #restoreHudBtn:hover {
+      background: var(--signal-teal);
+    }
+    #restoreHudBtn:active {
+      transform: scale(0.96);
+    }
+    #restoreHudBtn.visible {
+      display: flex;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      font-weight: 700;
+      color: var(--signal-teal);
+      margin-bottom: 2px;
+    }
+
+    h1 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--chalk-white);
+      letter-spacing: -0.3px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .btn {
+      background: var(--signal-teal);
+      color: var(--chalk-white);
+      border: none;
+      padding: 10px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:hover { background: var(--signal-teal-hover); }
+    .btn:active { transform: scale(0.98); }
+
+    .btn-secondary {
+      background: var(--slate-surface);
+      border: 1px solid var(--border-color);
+      color: var(--chalk-white);
+    }
+    .btn-secondary:hover { background: #334155; }
+
+    .btn-amber {
+      background: var(--resonant-amber);
+    }
+    .btn-amber:hover { background: #B45309; }
+
+    .control-card {
+      background: var(--slate-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--chalk-white);
+    }
+
+    .control-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--signal-teal);
+      background: rgba(13, 148, 136, 0.15);
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(13, 148, 136, 0.3);
+      font-weight: 700;
+    }
+
+    .slider {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #334155;
+      outline: none;
+      margin-bottom: 10px;
+    }
+
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--signal-teal);
+      cursor: pointer;
+      border: 2px solid var(--chalk-white);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    }
+
+    .slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--signal-teal);
+      cursor: pointer;
+      border: 2px solid var(--chalk-white);
+    }
+
+    .meter-container {
+      width: 100%;
+      height: 6px;
+      background: #0f172a;
+      border-radius: 3px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+
+    .meter-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0d9488 50%, #d97706 80%, #ef4444 100%);
+      transition: width 0.04s ease-out;
+    }
+
+    .drop-box {
+      border: 1.5px dashed var(--border-color);
+      border-radius: 6px;
+      padding: 10px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--slate-muted);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      background: rgba(30, 41, 59, 0.4);
+    }
+
+    .drop-box:hover, .drop-box.active {
+      border-color: var(--signal-teal);
+      background: rgba(13, 148, 136, 0.08);
+      color: var(--chalk-white);
+    }
+
+    .status-text {
+      font-size: 11px;
+      color: var(--slate-muted);
+      margin-top: 10px;
+      line-height: 1.4;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    #hud-toggle-hint {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      z-index: 40;
+      font-size: 11px;
+      color: rgba(248, 250, 252, 0.4);
+      background: rgba(15, 23, 42, 0.6);
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-family: monospace;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Restore Button when HUD is Minimized -->
+  <button id="restoreHudBtn" title="Open Controls" aria-label="Open Controls">
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    Controls
+  </button>
+
+  <div id="hud">
+    <div class="hud-header">
+      <div>
+        <div class="badge">Live Stream Visualizer</div>
+        <h1>Kinetic Lyric Engine</h1>
+      </div>
+      <button id="minimizeHudBtn" class="hud-close-btn" title="Minimize Controls" aria-label="Minimize Controls">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 12H6"/></svg>
+      </button>
+    </div>
+
+    <!-- Sensitivity & Gain Controller with Live VU Meter -->
+    <div class="control-card">
+      <div class="control-header">
+        <span>Mic / Audio Sensitivity</span>
+        <span id="sensitivityValue" class="control-val">4.5x</span>
+      </div>
+      <input type="range" id="sensitivitySlider" min="1.0" max="15.0" step="0.5" value="4.5" class="slider" aria-label="Microphone Sensitivity">
+      <div class="meter-container" title="Live audio input volume">
+        <div id="meterBar" class="meter-bar"></div>
+      </div>
+    </div>
+
+    <!-- Sensory Comfort / Strobe-Free Visualizer Controls -->
+    <div class="control-card">
+      <div class="control-header">
+        <span>Visual Motion & Comfort</span>
+        <span id="visualModeBadge" class="control-val">Strobe-Free</span>
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <button id="modeSmoothBtn" class="btn" style="flex:1; padding:6px; font-size:11px; background:var(--signal-teal);">Strobe-Free</button>
+        <button id="modeGlowBtn" class="btn btn-secondary" style="flex:1; padding:6px; font-size:11px;">Ambient Aura</button>
+        <button id="modeGlitchBtn" class="btn btn-secondary" style="flex:1; padding:6px; font-size:11px;">Subtle Glitch</button>
+      </div>
+
+      <div class="control-header" style="margin-top:6px;">
+        <span>Shake / Jitter Damping</span>
+        <span id="shakeDampingValue" class="control-val">0% (Stable)</span>
+      </div>
+      <input type="range" id="shakeDampingSlider" min="0.0" max="1.0" step="0.1" value="0.0" class="slider" aria-label="Shake Damping" title="Control text shake (0 = rock steady, 1 = slight vibration)">
+    </div>
+
+    <div class="btn-group">
+      <button id="loadDemoBtn" class="btn">
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        Play Demo Audio & Visualizer
+      </button>
+
+      <button id="watchVideoBtn" class="btn btn-secondary">
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M21 3H3c-1.11 0-2 .89-2 2v12a2 2 0 002 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5a2 2 0 00-2-2zm0 14H3V5h18v12zm-5-6l-7 4V7l7 4z"/></svg>
+        Watch Rendered Demo Video
+      </button>
+
+      <button id="micBtn" class="btn btn-amber">
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
+        Live Mic Mode
+      </button>
+    </div>
+
+    <div class="btn-group">
+      <div id="audioDrop" class="drop-box">Drop custom .mp3 / .wav</div>
+      <input type="file" id="audioInput" accept="audio/*" style="display:none">
+
+      <div id="lyricsDrop" class="drop-box">Drop lyrics.json</div>
+      <input type="file" id="lyricsInput" accept=".json" style="display:none">
+    </div>
+
+    <button id="fullscreenBtn" class="btn btn-secondary" style="width:100%;">
+      Toggle Fullscreen
+    </button>
+
+    <div id="status" class="status-text">Click "Play Demo" or tap Live Mic.</div>
+  </div>
+
+  <div id="hud-toggle-hint">Press 'H' or tap Controls to show/hide</div>
+
+  <video id="videoPlayer" src="Antidisestablishmentarian_video.mp4" controls playsinline style="position:fixed; top:0; left:0; width:100vw; height:100vh; object-fit:contain; background:#0F172A; z-index:35; display:none;"></video>
+  <button id="closeVideoBtn" style="position:fixed; top:20px; right:20px; z-index:40; display:none; background:rgba(15,23,42,0.92); border:1px solid #0D9488; color:#F8FAFC; padding:8px 16px; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.5);">✕ Close Video</button>
+
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const hud = document.getElementById('hud');
+    const minimizeHudBtn = document.getElementById('minimizeHudBtn');
+    const restoreHudBtn = document.getElementById('restoreHudBtn');
+    const watchVideoBtn = document.getElementById('watchVideoBtn');
+    const videoPlayer = document.getElementById('videoPlayer');
+    const closeVideoBtn = document.getElementById('closeVideoBtn');
+    const statusEl = document.getElementById('status');
+    const loadDemoBtn = document.getElementById('loadDemoBtn');
+    const micBtn = document.getElementById('micBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const audioDrop = document.getElementById('audioDrop');
+    const lyricsDrop = document.getElementById('lyricsDrop');
+    const audioInput = document.getElementById('audioInput');
+    const sensitivitySlider = document.getElementById('sensitivitySlider');
+    const sensitivityValue = document.getElementById('sensitivityValue');
+    const meterBar = document.getElementById('meterBar');
+    const modeSmoothBtn = document.getElementById('modeSmoothBtn');
+    const modeGlowBtn = document.getElementById('modeGlowBtn');
+    const modeGlitchBtn = document.getElementById('modeGlitchBtn');
+    const visualModeBadge = document.getElementById('visualModeBadge');
+    const shakeDampingSlider = document.getElementById('shakeDampingSlider');
+    const shakeDampingValue = document.getElementById('shakeDampingValue');
+
+    let audioCtx, analyser, sourceNode, gainNode;
+    let audioElement = null;
+    let lyrics = [];
+    let isLiveMic = false;
+    let isRunning = false;
+    let sensitivity = 4.5;
+    let visualMode = 'smooth'; // 'smooth' | 'glow' | 'glitch'
+    let shakeAmount = 0.0;     // 0 = rock-steady, 1 = slight vibration
+
+    function setVisualMode(mode) {
+      visualMode = mode;
+      [modeSmoothBtn, modeGlowBtn, modeGlitchBtn].forEach(b => {
+        b.style.background = 'var(--slate-surface)';
+        b.style.borderColor = 'var(--border-color)';
+      });
+
+      if (mode === 'smooth') {
+        modeSmoothBtn.style.background = 'var(--signal-teal)';
+        modeSmoothBtn.style.borderColor = 'var(--signal-teal)';
+        visualModeBadge.textContent = 'Strobe-Free';
+        statusEl.textContent = 'Mode: Strobe-Free (Grounded Deep Slate canvas, smooth elastic scale, zero flashing).';
+      } else if (mode === 'glow') {
+        modeGlowBtn.style.background = 'var(--signal-teal)';
+        modeGlowBtn.style.borderColor = 'var(--signal-teal)';
+        visualModeBadge.textContent = 'Ambient Aura';
+        statusEl.textContent = 'Mode: Ambient Aura (Soft breathing teal/amber glow, non-flashing).';
+      } else if (mode === 'glitch') {
+        modeGlitchBtn.style.background = 'var(--resonant-amber)';
+        modeGlitchBtn.style.borderColor = 'var(--resonant-amber)';
+        visualModeBadge.textContent = 'Subtle Glitch';
+        statusEl.textContent = 'Mode: Subtle Glitch (Controlled CRT chromatic fringing, flash-suppressed).';
+      }
+    }
+
+    modeSmoothBtn.onclick = () => setVisualMode('smooth');
+    modeGlowBtn.onclick = () => setVisualMode('glow');
+    modeGlitchBtn.onclick = () => setVisualMode('glitch');
+
+    shakeDampingSlider.oninput = (e) => {
+      shakeAmount = parseFloat(e.target.value);
+      shakeDampingValue.textContent = Math.round(shakeAmount * 100) + '% ' + (shakeAmount === 0 ? '(Stable)' : '');
+    };
+
+    sensitivitySlider.oninput = (e) => {
+      sensitivity = parseFloat(e.target.value);
+      sensitivityValue.textContent = sensitivity.toFixed(1) + 'x';
+      if (gainNode && audioCtx) {
+        gainNode.gain.setTargetAtTime(sensitivity, audioCtx.currentTime, 0.05);
+      }
+    };
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function setHudVisibility(visible) {
+      if (visible) {
+        hud.classList.remove('hidden');
+        restoreHudBtn.classList.remove('visible');
+      } else {
+        hud.classList.add('hidden');
+        restoreHudBtn.classList.add('visible');
+      }
+    }
+
+    minimizeHudBtn.onclick = () => setHudVisibility(false);
+    restoreHudBtn.onclick = () => setHudVisibility(true);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'h' || e.key === 'H') {
+        const isHidden = hud.classList.contains('hidden');
+        setHudVisibility(isHidden);
+      }
+    });
+
+    fullscreenBtn.onclick = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+
+    audioDrop.onclick = () => audioInput.click();
+    lyricsDrop.onclick = () => lyricsInput.click();
+
+    audioInput.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        audioDrop.textContent = file.name;
+        audioDrop.style.borderColor = "var(--signal-teal)";
+        startAudioSource(URL.createObjectURL(file), file.name);
+      }
+    };
+
+    lyricsInput.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            lyrics = JSON.parse(evt.target.result);
+            lyricsDrop.textContent = `Lyrics: ${lyrics.length} words`;
+            lyricsDrop.style.borderColor = "var(--signal-teal)";
+            statusEl.textContent = `Loaded ${lyrics.length} word timestamps.`;
+          } catch(err) {
+            alert("Error parsing JSON: " + err);
+          }
+        };
+        reader.readAsText(file);
+      }
+    };
+
+    loadDemoBtn.onclick = async () => {
+      videoPlayer.pause();
+      videoPlayer.style.display = 'none';
+      closeVideoBtn.style.display = 'none';
+      statusEl.textContent = "Loading Antidisestablishmentarian audio & lyrics...";
+      try {
+        const res = await fetch("demo_lyrics.json");
+        lyrics = await res.json();
+        lyricsDrop.textContent = `Antidisestablishmentarian (${lyrics.length} words)`;
+        lyricsDrop.style.borderColor = "var(--signal-teal)";
+        startAudioSource("demo_track.mp3", "Antidisestablishmentarian");
+      } catch (err) {
+        statusEl.textContent = "Error loading demo: " + err;
+      }
+    };
+
+    watchVideoBtn.onclick = () => {
+      if (audioElement) audioElement.pause();
+      videoPlayer.style.display = 'block';
+      closeVideoBtn.style.display = 'block';
+      videoPlayer.currentTime = 0;
+      videoPlayer.play().catch(e => console.log('Autoplay blocked:', e));
+      statusEl.textContent = "Playing rendered demo video.";
+    };
+
+    closeVideoBtn.onclick = () => {
+      videoPlayer.pause();
+      videoPlayer.style.display = 'none';
+      closeVideoBtn.style.display = 'none';
+      statusEl.textContent = "Back to live visualizer.";
+    };
+
+    micBtn.onclick = async () => {
+      videoPlayer.pause();
+      videoPlayer.style.display = 'none';
+      closeVideoBtn.style.display = 'none';
+
+      // Check for Secure Context required by browsers for microphone access
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+          const httpsUrl = `https://${location.hostname}:8443/`;
+          if (confirm(`Microphone access requires a secure connection (HTTPS) on mobile/LAN.\n\nSwitch to HTTPS now?\n(${httpsUrl})`)) {
+            location.href = httpsUrl;
+          }
+          return;
+        }
+        alert("Microphone API (getUserMedia) is not supported in this browser.");
+        return;
+      }
+
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        if (audioElement) audioElement.pause();
+
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        analyser.smoothingTimeConstant = 0.4;
+
+        sourceNode = audioCtx.createMediaStreamSource(stream);
+        gainNode = audioCtx.createGain();
+        gainNode.gain.value = sensitivity;
+
+        sourceNode.connect(gainNode);
+        gainNode.connect(analyser);
+        // Do NOT connect to audioCtx.destination to prevent microphone feedback loop
+
+        isLiveMic = true;
+        micBtn.textContent = "🔴 Mic Active";
+        micBtn.style.background = "#DC2626";
+        statusEl.textContent = "Live Mic active: pulsing to acoustic beats. (Load lyrics.json or Demo for words).";
+        startRenderLoop();
+      } catch (err) {
+        alert("Microphone permission denied: " + err);
+      }
+    };
+
+    async function startAudioSource(url, label) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+      if (audioElement) {
+        audioElement.pause();
+        audioElement = null;
+      }
+
+      audioElement = new Audio(url);
+      audioElement.crossOrigin = "anonymous";
+
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.5;
+
+      sourceNode = audioCtx.createMediaElementSource(audioElement);
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = 1.0;
+
+      sourceNode.connect(gainNode);
+      gainNode.connect(analyser);
+      analyser.connect(audioCtx.destination);
+
+      isLiveMic = false;
+      await audioElement.play();
+      statusEl.textContent = `Playing '${label}'`;
+      startRenderLoop();
+    }
+
+    function startRenderLoop() {
+      if (!isRunning) {
+        isRunning = true;
+        requestAnimationFrame(render);
+      }
+    }
+
+    const freqData = new Uint8Array(512);
+
+    function render() {
+      requestAnimationFrame(render);
+      if (!analyser) return;
+
+      analyser.getByteFrequencyData(freqData);
+
+      // Low-band vocal & kick energy (bins 1 to 14 -> 40Hz to 600Hz)
+      let bass = 0;
+      for (let i = 1; i <= 14; i++) bass += freqData[i];
+      const rawBass = bass / (14 * 255);
+
+      // High-band vocal presence & guitar transients (bins 15 to 160 -> 650Hz to 7kHz)
+      let treble = 0;
+      for (let i = 15; i <= 160; i++) treble += freqData[i];
+      const rawTreble = treble / (145 * 255);
+
+      // Scaled by user sensitivity slider
+      const mult = isLiveMic ? (sensitivity * 1.8) : (sensitivity * 0.9);
+      const beatPop = Math.min(1.0, rawBass * mult);
+      const harmonicPop = Math.min(1.0, rawTreble * mult * 1.3);
+
+      // Update Live VU meter
+      const overallLevel = Math.min(1.0, Math.max(beatPop, harmonicPop * 1.2));
+      meterBar.style.width = Math.min(100, Math.round(overallLevel * 100)) + '%';
+
+      const currentTime = audioElement ? audioElement.currentTime : (audioCtx.currentTime % 30);
+
+      // 1. Stable, grounded Deep Slate canvas background — ZERO STROBE
+      ctx.fillStyle = "#0F172A";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 2. Gentle Ambient Halo (Soft breathing radial warmth on beats; never flips or flashes)
+      if (visualMode === 'glow' || visualMode === 'smooth') {
+        const maxAlpha = (visualMode === 'glow') ? (0.18 * beatPop) : (0.08 * beatPop);
+        if (maxAlpha > 0.01) {
+          const glowGrad = ctx.createRadialGradient(
+            canvas.width / 2, canvas.height / 2, 20,
+            canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) * 0.45
+          );
+          glowGrad.addColorStop(0, `rgba(13, 148, 136, ${maxAlpha})`); // Soft Signal Teal
+          glowGrad.addColorStop(0.7, `rgba(217, 119, 6, ${maxAlpha * 0.35})`); // Faint Resonant Amber
+          glowGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+          ctx.fillStyle = glowGrad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      // 3. Harmonic Waveform & Resonance Spectrum at the bottom
+      drawHarmonicWaveform(freqData, beatPop);
+
+      // 4. Find active lyric word (hold up to 0.35s for smooth readability)
+      let activeText = "";
+      if (lyrics.length > 0) {
+        for (let item of lyrics) {
+          if (currentTime >= item.start && currentTime <= (item.end + 0.35)) {
+            activeText = (item.text || "").toUpperCase();
+            break;
+          }
+        }
+      } else {
+        activeText = isLiveMic ? "LIVE INPUT" : "KINETIC AUDIO";
+      }
+
+      if (activeText) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Smooth spring scale: gentle 1.0 to 1.15 scale on beat (no jarring jump)
+        const baseSize = Math.min(canvas.width, canvas.height) * 0.11;
+        const scale = 1.0 + (0.14 * beatPop) + (0.06 * harmonicPop);
+        let currentSize = baseSize * scale;
+
+        // Dynamic auto-fit: ensure massive words like ANTIDISESTABLISHMENTARIAN fit cleanly on screen
+        ctx.font = `900 ${currentSize}px "DejaVu Sans", "Arial Black", Impact, sans-serif`;
+        const measuredWidth = ctx.measureText(activeText).width;
+        const maxAllowed = canvas.width * 0.88;
+        if (measuredWidth > maxAllowed) {
+          currentSize *= (maxAllowed / measuredWidth);
+          ctx.font = `900 ${currentSize}px "DejaVu Sans", "Arial Black", Impact, sans-serif`;
+        }
+
+        // Controlled jitter based on user slider (defaults to 0.0 = rock-steady)
+        const jitterX = (Math.random() - 0.5) * 20 * harmonicPop * shakeAmount;
+        const jitterY = (Math.random() - 0.5) * 20 * harmonicPop * shakeAmount;
+        const cx = canvas.width / 2 + jitterX;
+        const cy = canvas.height / 2 + jitterY;
+
+        // Soft typographic drop glow (no harsh RGB splits or color strobes)
+        if (harmonicPop > 0.2 && visualMode !== 'glitch') {
+          ctx.shadowColor = (beatPop > 0.5) ? "rgba(217, 119, 6, 0.45)" : "rgba(13, 148, 136, 0.45)";
+          ctx.shadowBlur = 18 * harmonicPop;
+        } else {
+          ctx.shadowBlur = 0;
+        }
+
+        // Optional subtle chromatic fringing only in glitch mode (restrained to 5px max)
+        if (visualMode === 'glitch' && harmonicPop > 0.3) {
+          const shift = 6 * harmonicPop;
+          ctx.fillStyle = "rgba(217, 119, 6, 0.45)"; // Soft amber fringe
+          ctx.fillText(activeText, cx - shift, cy);
+          ctx.fillStyle = "rgba(13, 148, 136, 0.45)"; // Soft teal fringe
+          ctx.fillText(activeText, cx + shift, cy);
+        }
+
+        // Crisp Chalk White foreground — ALWAYS legible, never flashing inverted
+        ctx.fillStyle = "#F8FAFC";
+        ctx.fillText(activeText, cx, cy);
+
+        ctx.restore();
+      }
+    }
+
+    function drawHarmonicWaveform(freqs, beat) {
+      const h = canvas.height;
+      const w = canvas.width;
+      const baseline = h - 45;
+      const points = 48;
+      const step = w / (points - 1);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, baseline);
+
+      for (let i = 0; i < points; i++) {
+        const bin = Math.min(freqs.length - 1, Math.floor(i * (freqs.length / (points * 1.6))));
+        const val = freqs[bin] / 255.0;
+        const waveY = baseline - (val * 40 * (1.0 + 0.3 * beat));
+        const x = i * step;
+        ctx.lineTo(x, waveY);
+      }
+
+      ctx.lineTo(w, baseline);
+      ctx.strokeStyle = "rgba(13, 148, 136, 0.35)"; // Signal Teal hairline wave
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Ambient Amber focal nexus in center
+      ctx.beginPath();
+      const centerBin = freqs[10] / 255.0;
+      ctx.arc(w / 2, baseline - (centerBin * 40), 3 + (beat * 2.5), 0, Math.PI * 2);
+      ctx.fillStyle = "#D97706"; // Resonant Amber focal node
+      ctx.fill();
+
+      ctx.restore();
+    }
+  </script>
+</body>
+</html>
