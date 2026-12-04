@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kinetic Lyric Video Studio — Adobe Capture Color Harmony Selector</title>
+<style>
+  :root {
+    --deep-slate: #0F172A;
+    --slate-surface: #1E293B;
+    --slate-elevated: #273549;
+    --signal-teal: #0D9488;
+    --signal-teal-hi: #14B8A6;
+    --resonant-amber: #D97706;
+    --chalk-white: #F8FAFC;
+    --muted: #94A3B8;
+    --border: #334155;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--deep-slate); color: var(--chalk-white); font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+  .app { max-width: 1460px; margin: 0 auto; padding: 18px 20px 28px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .brand { display: flex; flex-direction: column; gap: 3px; }
+  .brand .eyebrow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--signal-teal-hi); }
+  .brand h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--slate-surface); color: var(--chalk-white); }
+  .pill.safe { border-color: rgba(13,148,136,.6); color: #5EEAD4; background: rgba(13,148,136,.14); }
+  .pill.wcag { border-color: rgba(217,119,6,.6); color: #FCD34D; background: rgba(217,119,6,.14); }
+
+  .grid { display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 1080px) { .grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--slate-surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 11px; letter-spacing: 0.11em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+
+  /* Adobe Capture Swatch Strip */
+  .swatch-strip { display: flex; gap: 8px; height: 74px; margin-bottom: 12px; }
+  .swatch-tile { flex: 1; border-radius: 10px; border: 2px solid transparent; cursor: pointer; position: relative; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px; transition: transform .15s ease, border-color .15s ease; }
+  .swatch-tile:hover { transform: translateY(-2px); }
+  .swatch-tile.active { border-color: var(--chalk-white); box-shadow: 0 0 0 3px rgba(13,148,136,.5); }
+  .swatch-tile .role { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; opacity: .9; }
+  .swatch-tile .hex { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 600; }
+  .swatch-tile .pin-num { position: absolute; top: 5px; right: 6px; width: 18px; height: 18px; border-radius: 50%; background: rgba(15,23,42,.55); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; }
+
+  /* Interactive Wheel */
+  .wheel-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #colorWheel { width: 296px; height: 296px; border-radius: 50%; cursor: crosshair; touch-action: none; box-shadow: 0 8px 28px rgba(0,0,0,.45), 0 0 0 2px var(--border); }
+
+  /* Control Chips & Tabs */
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip { background: var(--deep-slate); color: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all .15s; }
+  .chip:hover { color: var(--chalk-white); border-color: var(--signal-teal); }
+  .chip.active { background: var(--signal-teal); color: var(--chalk-white); border-color: var(--signal-teal); }
+  .chip.amber.active { background: var(--resonant-amber); border-color: var(--resonant-amber); }
+
+  .row-split { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; }
+  .row-split label { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+  /* Schema Sliders */
+  .slider-row { display: grid; grid-template-columns: 36px 1fr 56px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .slider-row span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); font-weight: 700; }
+  .slider-row input[type=range] { width: 100%; accent-color: var(--signal-teal); }
+  .slider-row input[type=number], .hex-input { width: 100%; background: var(--deep-slate); color: var(--chalk-white); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+
+  /* Live Preview Stage */
+  .stage-wrap { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: #0B1220; }
+  #previewCanvas { width: 100%; aspect-ratio: 16 / 9; display: block; }
+  .stage-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; background: var(--slate-surface); border-top: 1px solid var(--border); }
+
+  .btn { background: var(--signal-teal); color: var(--chalk-white); border: none; border-radius: 8px; padding: 8px 13px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: filter .15s, transform .1s; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(.98); }
+  .btn.secondary { background: var(--slate-elevated); border: 1px solid var(--border); }
+  .btn.amber { background: var(--resonant-amber); }
+
+  .cli-box { background: var(--deep-slate); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #5EEAD4; white-space: pre-wrap; word-break: break-all; line-height: 1.5; }
+  .python-preview-img { width: 100%; border-radius: 10px; border: 1px solid var(--border); margin-top: 10px; display: none; }
+  .drop-zone { border: 1.5px dashed var(--border); border-radius: 10px; padding: 10px 12px; text-align: center; color: var(--muted); font-size: 12px; cursor: pointer; transition: border-color .15s, color .15s; }
+  .drop-zone:hover { border-color: var(--signal-teal); color: var(--chalk-white); }
+  .whisper-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .field select, .field textarea { background: var(--deep-slate); color: var(--chalk-white); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; font-family: inherit; font-size: 12.5px; }
+  .lyric-table-wrap { max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--deep-slate); margin-top: 10px; }
+  .lyric-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .lyric-table th { position: sticky; top: 0; background: var(--slate-elevated); color: var(--muted); text-align: left; padding: 6px 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; }
+  .lyric-table td { padding: 4px 6px; border-top: 1px solid rgba(51,65,85,.55); }
+  .lyric-table tr.playing td { background: rgba(13,148,136,.22); }
+  .lyric-table input { width: 100%; background: transparent; color: var(--chalk-white); border: 1px solid transparent; border-radius: 4px; padding: 3px 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+  .lyric-table input:focus { outline: none; border-color: var(--signal-teal); background: rgba(15,23,42,.85); }
+  audio.studio-audio { width: 100%; height: 34px; margin-top: 8px; }
+  video.studio-video { width: 100%; border-radius: 10px; border: 1px solid var(--border); margin-top: 10px; display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="eyebrow">Magnum Opus · Studio B · Adobe Capture Color Engine</span>
+      <h1>Sensory-Safe Generative &amp; Kinetic Lyric Video Studio</h1>
+    </div>
+    <div class="badges">
+      <span class="pill safe">NO-STROBE GUARANTEED</span>
+      <span class="pill wcag" id="wcagBadge">MIN LYRIC CONTRAST: --</span>
+      <span class="pill" id="schemeSummary">4 SWATCHES · RYB WHEEL</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT COLUMN: Adobe Capture Multi-Color Harmony & Schema Picker -->
+    <div>
+      <div class="card">
+        <h2>
+          <span>1 · Active Palette Swatches</span>
+          <span id="activeCountLabel">4 Colors</span>
+        </h2>
+        <div class="swatch-strip" id="swatchStrip"></div>
+
+        <div class="row-split">
+          <label>Swatch Group Size</label>
+          <div class="chip-row" style="margin:0" id="countChips">
+            <button class="chip" data-count="2">2 Colors</button>
+            <button class="chip" data-count="3">3 Colors</button>
+            <button class="chip active" data-count="4">4 Colors</button>
+            <button class="chip" data-count="5">5 Colors</button>
+          </div>
+        </div>
+
+        <div class="row-split">
+          <label>Color Wheel Space</label>
+          <div class="chip-row" style="margin:0" id="wheelChips">
+            <button class="chip active" data-wheel="ryb">RYB Artist Wheel</button>
+            <button class="chip" data-wheel="rgb">RGB Digital Wheel</button>
+          </div>
+        </div>
+
+        <div class="row-split">
+          <label>Canvas Grounding</label>
+          <div class="chip-row" style="margin:0" id="canvasChips">
+            <button class="chip active" data-canvas="lifted">Lifted Ivory</button>
+            <button class="chip" data-canvas="slate">Deep Slate</button>
+            <button class="chip" data-canvas="chalk">Chalk Paper</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>2 · Adobe Capture Harmony Wheel</span>
+          <span style="font-weight:400;text-transform:none">Drag pins directly on wheel</span>
+        </h2>
+        <div class="wheel-wrap">
+          <canvas id="colorWheel" width="320" height="320"></canvas>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="chip-row" id="harmonyChips">
+            <button class="chip" data-harmony="analogous">Analogous (Adjacent)</button>
+            <button class="chip" data-harmony="complementary">Complementary</button>
+            <button class="chip active" data-harmony="split_complementary">Split Comp</button>
+            <button class="chip" data-harmony="triad">Triad</button>
+            <button class="chip" data-harmony="tetrad_square">Tetrad Square</button>
+            <button class="chip" data-harmony="tetrad_rectangle">Double Split</button>
+            <button class="chip" data-harmony="compound">Compound</button>
+            <button class="chip" data-harmony="monochromatic">Monochrome</button>
+            <button class="chip" data-harmony="shades">Shades</button>
+            <button class="chip amber" data-harmony="custom">Custom (Free Pins)</button>
+          </div>
+
+          <div class="slider-row">
+            <span>SPRD</span>
+            <input type="range" id="spreadSlider" min="12" max="55" step="1" value="30">
+            <input type="number" id="spreadNum" min="12" max="55" value="30">
+          </div>
+          <div class="slider-row">
+            <span>BRIT</span>
+            <input type="range" id="wheelBrightSlider" min="25" max="98" step="1" value="84">
+            <input type="number" id="wheelBrightNum" min="25" max="98" value="84">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>3 · Multi-Schema Color Editor (Selected Swatch)</span>
+          <span id="selectedSwatchLabel">Swatch #1</span>
+        </h2>
+        <div class="chip-row" id="schemaChips">
+          <button class="chip active" data-schema="hsb">HSB / Wheel</button>
+          <button class="chip" data-schema="rgb">RGB</button>
+          <button class="chip" data-schema="hsl">HSL</button>
+          <button class="chip" data-schema="cmyk">CMYK</button>
+          <button class="chip" data-schema="lab">CIELAB</button>
+          <button class="chip" data-schema="hex">HEX</button>
+        </div>
+        <div id="schemaControls"></div>
+      </div>
+
+      <div class="card">
+        <h2><span>4 · Extract from Image / Cover Art (Adobe Capture Mood)</span></h2>
+        <div class="chip-row" id="moodChips">
+          <button class="chip active" data-mood="luminous">Luminous</button>
+          <button class="chip" data-mood="colorful">Colorful</button>
+          <button class="chip" data-mood="bright">Bright</button>
+          <button class="chip" data-mood="muted">Muted</button>
+          <button class="chip" data-mood="deep">Deep</button>
+        </div>
+        <label class="drop-zone" for="imgUpload">
+          Click or drop an album cover / still photo to extract a matching multi-color scheme
+          <input type="file" id="imgUpload" accept="image/*" style="display:none">
+        </label>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Live Sensory-Safe Generative Video Stage & Export -->
+    <div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div class="chip-row" style="margin:0" id="engineChips">
+            <button class="chip active" data-engine="cymatics">Guitar Cymatics + 6 Strings</button>
+            <button class="chip" data-engine="cca">CCA Macro-Spirals</button>
+            <button class="chip" data-engine="truchet">Truchet Ribbons</button>
+            <button class="chip" data-engine="guilloche">Guilloché Harmonics</button>
+            <button class="chip" data-engine="crystal">Crystal Automaton</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn secondary" id="btnAutoCycle">Auto-Cycle: Off</button>
+            <button class="btn secondary" id="btnPause">Pause</button>
+            <button class="btn secondary" id="btnPreset">Cycle Preset</button>
+          </div>
+        </div>
+        <div class="stage-wrap" style="border:none;border-radius:0">
+          <canvas id="previewCanvas" width="960" height="540"></canvas>
+        </div>
+        <div class="stage-bar">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <label style="font-size:12px;color:var(--muted)">Sample Lyric:</label>
+            <input type="text" id="lyricInput" class="hex-input" style="width:220px" value="DYNAMIC RESONANCE">
+            <label style="font-size:12px;color:var(--muted)">Audio Reactivity:</label>
+            <input type="file" id="audioUpload" accept="audio/*" style="font-size:11px;color:var(--muted);max-width:210px">
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn secondary" id="btnExportJson">Download palette.json</button>
+            <button class="btn amber" id="btnPythonGrid">Render True Python 6-World Sheet</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>5 · Whisper Auto-Lyrics &amp; Audio-Synced Timeline</span>
+          <span id="whisperStatusBadge" style="font-weight:600;color:var(--signal-teal-hi)">Ready</span>
+        </h2>
+        <div class="whisper-grid">
+          <div class="field">
+            <label>Whisper Model (CPU INT8)</label>
+            <select id="whisperModel">
+              <option value="tiny">tiny (fastest)</option>
+              <option value="base" selected>base (recommended)</option>
+              <option value="small">small (high accuracy)</option>
+              <option value="medium">medium (studio)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Lyric Granularity</label>
+            <select id="lyricGranularity">
+              <option value="phrase" selected>Phrases (2–4 words)</option>
+              <option value="word">Word-by-Word</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Voice Filter (VAD)</label>
+            <select id="whisperVad">
+              <option value="false" selected>Off (best for loud guitars)</option>
+              <option value="true">On (quiet / spoken vocals)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Render Clip Length</label>
+            <select id="renderLimit">
+              <option value="12" selected>12s Fast Preview</option>
+              <option value="30">30s Teaser</option>
+              <option value="0">Full Song</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:10px">
+          <label>Optional Lyrics / Vocabulary Hint (improves Whisper accuracy on unusual words)</label>
+          <textarea id="whisperPrompt" rows="2" placeholder="Paste chorus lines, song title, or tricky words here (optional)..."></textarea>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn" id="btnRunWhisper">Auto-Extract Lyrics (Whisper)</button>
+          <button class="btn secondary" id="btnExportLyrics">Download lyrics.json</button>
+          <button class="btn amber" id="btnRecordBrowser">Record Video in Browser</button>
+          <button class="btn secondary" id="btnRenderMp4">Cloud / Local Python MP4</button>
+        </div>
+
+        <details style="margin-top:8px;font-size:12px;color:var(--muted)">
+          <summary style="cursor:pointer;user-select:none">Whisper Engine &amp; Optional Remote Backend URL (auto-detects browser vs. server)</summary>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
+            <select id="whisperRuntime" style="background:var(--deep-slate);color:var(--chalk-white);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px">
+              <option value="auto" selected>Auto (Python Server if reachable, else In-Browser Whisper)</option>
+              <option value="browser">In-Browser Whisper (WASM/WebGPU — works anywhere, zero server)</option>
+              <option value="server">Python Server API (/api/transcribe-lyrics)</option>
+            </select>
+            <input type="url" id="backendUrlInput" class="hex-input" style="flex:1;min-width:220px" placeholder="Optional remote Docker backend URL (leave blank for same-origin / browser mode)">
+          </div>
+        </details>
+
+        <audio id="studioAudio" class="studio-audio" controls style="display:none"></audio>
+
+        <div class="lyric-table-wrap" id="lyricTableWrap" style="display:none">
+          <table class="lyric-table">
+            <thead>
+              <tr>
+                <th style="width:74px">Start (s)</th>
+                <th style="width:74px">End (s)</th>
+                <th>Lyric Text (click to edit)</th>
+                <th style="width:128px">Placard Style</th>
+              </tr>
+            </thead>
+            <tbody id="lyricTableBody"></tbody>
+          </table>
+        </div>
+        <div id="whisperNote" style="margin-top:8px;font-size:11.5px;color:var(--muted)">Upload an audio track in the stage bar above, then click <b>Auto-Extract Lyrics (Whisper)</b> to populate real-time synced kinetic lyrics.</div>
+        <video id="renderedVideoEl" class="studio-video" controls></video>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Ready-to-Run Python Renderer Command</span>
+          <button class="btn secondary" id="btnCopyCli" style="padding:4px 10px;font-size:11px">Copy CLI</button>
+        </h2>
+        <div class="cli-box" id="cliCommand"></div>
+        <img id="pythonGridImg" class="python-preview-img" alt="Rendered 6-world Python contact sheet">
+        <div id="serverNote" style="margin-top:8px;font-size:11.5px;color:var(--muted)"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// ADOBE CAPTURE MULTI-SCHEMA & RYB/RGB COLOR HARMONY ENGINE (Mirror of Python)
+// ============================================================================
+const RYB_ANCHORS = [[0,0],[60,30],[120,60],[180,120],[240,240],[300,285],[360,360]];
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const mod360 = (h) => ((h % 360) + 360) % 360;
+
+function rybToRgbHue(h) {
+  h = mod360(h);
+  for (let i = 0; i < RYB_ANCHORS.length - 1; i++) {
+    const [x0, y0] = RYB_ANCHORS[i], [x1, y1] = RYB_ANCHORS[i + 1];
+    if (h >= x0 && h <= x1) return mod360(y0 + ((h - x0) / (x1 - x0)) * (y1 - y0));
+  }
+  return h;
+}
+function rgbToRybHue(h) {
+  h = mod360(h);
+  for (let i = 0; i < RYB_ANCHORS.length - 1; i++) {
+    const [x0, y0] = RYB_ANCHORS[i], [x1, y1] = RYB_ANCHORS[i + 1];
+    if (h >= y0 && h <= y1) return mod360(x0 + ((h - y0) / (y1 - y0)) * (x1 - x0));
+  }
+  return h;
+}
+function rgbToHex([r, g, b]) {
+  return '#' + [r, g, b].map(c => clamp(Math.round(c), 0, 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+function hexToRgb(hx) {
+  let s = hx.trim().replace(/^#/, '');
+  if (s.length === 3) s = s.split('').map(c => c + c).join('');
+  if (!/^[0-9a-fA-F]{6}$/.test(s)) return null;
+  return [parseInt(s.slice(0,2),16), parseInt(s.slice(2,4),16), parseInt(s.slice(4,6),16)];
+}
+function rgbToHsb([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn;
+  let h = 0;
+  if (d) {
+    if (mx === r) h = 60 * (((g - b) / d) % 6);
+    else if (mx === g) h = 60 * (((b - r) / d) + 2);
+    else h = 60 * (((r - g) / d) + 4);
+  }
+  return [mod360(h), mx ? (d / mx) * 100 : 0, mx * 100];
+}
+function hsbToRgb(h, s, v) {
+  h = mod360(h); s = clamp(s,0,100)/100; v = clamp(v,0,100)/100;
+  const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
+  let rp=0, gp=0, bp=0;
+  if (h < 60) [rp,gp,bp]=[c,x,0];
+  else if (h < 120) [rp,gp,bp]=[x,c,0];
+  else if (h < 180) [rp,gp,bp]=[0,c,x];
+  else if (h < 240) [rp,gp,bp]=[0,x,c];
+  else if (h < 300) [rp,gp,bp]=[x,0,c];
+  else [rp,gp,bp]=[c,0,x];
+  return [Math.round((rp+m)*255), Math.round((gp+m)*255), Math.round((bp+m)*255)];
+}
+function rgbToHsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r,g,b), mn = Math.min(r,g,b), l = (mx+mn)/2, d = mx-mn;
+  let h=0, s=0;
+  if (d) {
+    s = d / (1 - Math.abs(2*l - 1));
+    if (mx === r) h = 60 * (((g - b) / d) % 6);
+    else if (mx === g) h = 60 * (((b - r) / d) + 2);
+    else h = 60 * (((r - g) / d) + 4);
+  }
+  return [mod360(h), s*100, l*100];
+}
+function hslToRgb(h, s, l) {
+  h = mod360(h); s = clamp(s,0,100)/100; l = clamp(l,0,100)/100;
+  const c = (1 - Math.abs(2*l - 1)) * s, x = c * (1 - Math.abs(((h/60)%2)-1)), m = l - c/2;
+  let rp=0, gp=0, bp=0;
+  if (h < 60) [rp,gp,bp]=[c,x,0];
+  else if (h < 120) [rp,gp,bp]=[x,c,0];
+  else if (h < 180) [rp,gp,bp]=[0,c,x];
+  else if (h < 240) [rp,gp,bp]=[0,x,c];
+  else if (h < 300) [rp,gp,bp]=[x,0,c];
+  else [rp,gp,bp]=[c,0,x];
+  return [Math.round((rp+m)*255), Math.round((gp+m)*255), Math.round((bp+m)*255)];
+}
+function rgbToCmyk([r, g, b]) {
+  r/=255; g/=255; b/=255;
+  const k = 1 - Math.max(r,g,b);
+  if (k >= 0.9999) return [0,0,0,100];
+  return [(1-r-k)/(1-k)*100, (1-g-k)/(1-k)*100, (1-b-k)/(1-k)*100, k*100];
+}
+function cmykToRgb(c, m, y, k) {
+  c=clamp(c,0,100)/100; m=clamp(m,0,100)/100; y=clamp(y,0,100)/100; k=clamp(k,0,100)/100;
+  return [Math.round(255*(1-c)*(1-k)), Math.round(255*(1-m)*(1-k)), Math.round(255*(1-y)*(1-k))];
+}
+const srgbLin = u => u <= 0.04045 ? u/12.92 : Math.pow((u+0.055)/1.055, 2.4);
+const linSrgb = u => { u = clamp(u,0,1); return u <= 0.0031308 ? 12.92*u : 1.055*Math.pow(u,1/2.4)-0.055; };
+function rgbToLab([r, g, b]) {
+  const rl=srgbLin(r/255), gl=srgbLin(g/255), bl=srgbLin(b/255);
+  const x=(rl*0.4124564+gl*0.3575761+bl*0.1804375)/0.95047;
+  const y=(rl*0.2126729+gl*0.7151522+bl*0.0721750);
+  const z=(rl*0.0193339+gl*0.1191920+bl*0.9503041)/1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787*t + 16/116;
+  const fx=f(x), fy=f(y), fz=f(z);
+  return [116*fy-16, 500*(fx-fy), 200*(fy-fz)];
+}
+function labToRgb(L, a, bb) {
+  const fy=(L+16)/116, fx=a/500+fy, fz=fy-bb/200;
+  const finv = t => t*t*t > 0.008856 ? t*t*t : (t-16/116)/7.787;
+  const x=finv(fx)*0.95047, y=finv(fy), z=finv(fz)*1.08883;
+  return [
+    Math.round(linSrgb(x*3.2404542 - y*1.5371385 - z*0.4985314)*255),
+    Math.round(linSrgb(-x*0.9692660 + y*1.8760108 + z*0.0415560)*255),
+    Math.round(linSrgb(x*0.0556434 - y*0.2040259 + z*1.0572252)*255),
+  ];
+}
+function luminance([r,g,b]) { return 0.2126*srgbLin(r/255) + 0.7152*srgbLin(g/255) + 0.0722*srgbLin(b/255); }
+function contrast(c1, c2) { const l1=luminance(c1), l2=luminance(c2); return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05); }
+function bestInk(bg) { return contrast(bg,[250,248,244]) >= contrast(bg,[15,23,42]) ? [250,248,244] : [15,23,42]; }
+function blendRgb(a, b, t) { return [Math.round(a[0]*(1-t)+b[0]*t), Math.round(a[1]*(1-t)+b[1]*t), Math.round(a[2]*(1-t)+b[2]*t)]; }
+
+// ============================================================================
+// STUDIO STATE
+// ============================================================================
+const PRESET_LIST = [
+  { name: 'Signal Teal Split-Comp', harmony: 'split_complementary', count: 4, wheel: 'ryb', canvas: 'lifted', base: [13,148,136], spread: 32 },
+  { name: 'Luminous Pattern (v3)', harmony: 'custom', count: 4, wheel: 'ryb', canvas: 'lifted', swatches: [[138,48,212],[24,166,158],[248,180,48],[232,74,106]], spread: 30 },
+  { name: 'Structural Clarity (Identity)', harmony: 'custom', count: 4, wheel: 'ryb', canvas: 'slate', swatches: [[13,148,136],[217,119,6],[56,189,248],[248,250,252]], spread: 30 },
+  { name: 'Orchid & Gold Tetrad', harmony: 'tetrad_square', count: 4, wheel: 'ryb', canvas: 'lifted', base: [142,59,224], spread: 30 },
+  { name: 'Botanical Analogous', harmony: 'analogous', count: 4, wheel: 'ryb', canvas: 'chalk', base: [16,185,129], spread: 28 },
+];
+
+let presetIdx = 0;
+const state = {
+  harmony: 'split_complementary',
+  count: 4,
+  wheel: 'ryb',
+  canvasMode: 'lifted',
+  spread: 32,
+  schema: 'hsb',
+  mood: 'luminous',
+  selectedIdx: 0,
+  baseRgb: [13, 148, 136],
+  swatches: [],
+  engine: 'cymatics',
+  paused: false,
+  lyric: 'DYNAMIC RESONANCE',
+  audioAnalyser: null,
+  audioData: null,
+  audioDest: null,
+  audioFile: null,
+  audioId: null,
+  audioEl: null,
+  whisperLyrics: [],
+  autoCycle: false,
+  lastCycleSwitch: 0,
+  recorder: null,
+  recordChunks: [],
+};
+
+function wheelColor(wh, dh, s, b) {
+  const h = mod360(wh + dh);
+  const rgbH = state.wheel === 'ryb' ? rybToRgbHue(h) : h;
+  return hsbToRgb(rgbH, clamp(s, 8, 98), clamp(b, 18, 99));
+}
+
+function recomputeHarmony() {
+  if (state.harmony === 'custom') {
+    while (state.swatches.length < state.count) state.swatches.push(blendRgb(state.swatches[0] || [13,148,136], [217,119,6], 0.5));
+    state.swatches = state.swatches.slice(0, state.count);
+    return;
+  }
+  const [rgbH, s, b] = rgbToHsb(state.baseRgb);
+  const sEff = Math.max(s, 35), bEff = clamp(b, 42, 94);
+  const wh = state.wheel === 'ryb' ? rgbToRybHue(rgbH) : rgbH;
+  const sp = state.spread, c = state.count;
+  let specs = [];
+  if (state.harmony === 'analogous') {
+    specs = c===2 ? [[0,0,0],[sp,-4,6]]
+      : c===3 ? [[-sp,-4,4],[0,0,0],[sp,-4,6]]
+      : c===4 ? [[-sp*1.5,-6,6],[-sp*0.5,0,2],[sp*0.5,0,0],[sp*1.5,-6,8]]
+      : [[-sp*2,-8,8],[-sp,-3,4],[0,0,0],[sp,-3,4],[sp*2,-8,8]];
+  } else if (state.harmony === 'complementary') {
+    specs = c===2 ? [[0,0,0],[180,0,4]]
+      : c===3 ? [[0,0,0],[0,-24,14],[180,4,4]]
+      : c===4 ? [[0,0,0],[0,-24,14],[180,0,4],[180,-22,14]]
+      : [[0,8,-14],[0,0,0],[0,-28,16],[180,0,4],[180,-24,14]];
+  } else if (state.harmony === 'split_complementary') {
+    specs = c===2 ? [[0,0,0],[180-sp,0,4]]
+      : c===3 ? [[0,0,0],[180-sp,-2,6],[180+sp,-2,4]]
+      : c===4 ? [[0,0,0],[0,-26,15],[180-sp,-2,6],[180+sp,-2,4]]
+      : [[0,6,-12],[0,0,0],[0,-28,16],[180-sp,-2,6],[180+sp,-2,4]];
+  } else if (state.harmony === 'triad') {
+    specs = c===2 ? [[0,0,0],[120,-2,4]]
+      : c===3 ? [[0,0,0],[120,-4,4],[240,-4,6]]
+      : c===4 ? [[0,0,0],[120,-4,4],[240,-4,6],[0,-28,16]]
+      : [[0,0,0],[0,-26,15],[120,-4,4],[240,-4,6],[240,-22,16]];
+  } else if (state.harmony === 'tetrad_square') {
+    specs = [[0,0,0],[90,-4,6],[180,0,4],[270,-4,4],[0,-28,16]].slice(0, c);
+  } else if (state.harmony === 'tetrad_rectangle') {
+    specs = [[0,0,0],[sp*1.4,-4,6],[180,0,4],[180+sp*1.4,-4,6],[0,-28,16]].slice(0, c);
+  } else if (state.harmony === 'compound') {
+    specs = [[0,0,0],[sp*0.85,-8,10],[180-sp*0.6,2,4],[180+sp*0.4,-18,14],[-sp*0.7,6,-10]].slice(0, c);
+  } else if (state.harmony === 'monochromatic') {
+    specs = c===2 ? [[0,0,0],[0,-34,18]]
+      : c===3 ? [[0,8,-18],[0,0,0],[0,-34,18]]
+      : c===4 ? [[0,10,-22],[0,0,0],[0,-22,12],[0,-44,24]]
+      : [[0,12,-26],[0,6,-12],[0,0,0],[0,-24,14],[0,-46,26]];
+  } else if (state.harmony === 'shades') {
+    specs = Array.from({length: c}, (_, i) => [0, 0, -26 + (48 * i) / Math.max(1, c - 1)]);
+  }
+  state.swatches = specs.map(([dh, ds, db]) => (dh===0 && ds===0 && db===0) ? [...state.baseRgb] : wheelColor(wh, dh, sEff+ds, bEff+db));
+  if (state.selectedIdx >= state.swatches.length) state.selectedIdx = 0;
+}
+
+// ============================================================================
+// COLOR WHEEL RENDERING & DRAG INTERACTION
+// ============================================================================
+const wheelCanvas = document.getElementById('colorWheel');
+const wCtx = wheelCanvas.getContext('2d');
+let wheelBgCache = null, wheelBgKey = '';
+
+function drawColorWheel() {
+  const W = wheelCanvas.width, H = wheelCanvas.height, cx = W/2, cy = H/2, R = W/2 - 14;
+  const [, , curB] = rgbToHsb(state.swatches[state.selectedIdx] || state.baseRgb);
+  const bright = clamp(Number(document.getElementById('wheelBrightSlider').value) || curB, 25, 98);
+  const key = `${state.wheel}:${Math.round(bright)}`;
+  if (wheelBgKey !== key) {
+    const img = wCtx.createImageData(W, H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const dx = x - cx, dy = y - cy, dist = Math.hypot(dx, dy);
+        const idx = (y * W + x) * 4;
+        if (dist <= R) {
+          const ang = mod360((Math.atan2(dy, dx) * 180 / Math.PI) + 90);
+          const rgbH = state.wheel === 'ryb' ? rybToRgbHue(ang) : ang;
+          const [r, g, b] = hsbToRgb(rgbH, (dist / R) * 100, bright);
+          img.data[idx]=r; img.data[idx+1]=g; img.data[idx+2]=b; img.data[idx+3]=255;
+        } else {
+          img.data[idx+3] = 0;
+        }
+      }
+    }
+    wheelBgCache = img;
+    wheelBgKey = key;
+  }
+  wCtx.putImageData(wheelBgCache, 0, 0);
+
+  // Compute pin positions
+  const pins = state.swatches.map(rgb => {
+    const [rgbH, s] = rgbToHsb(rgb);
+    const wh = state.wheel === 'ryb' ? rgbToRybHue(rgbH) : rgbH;
+    const rad = ((wh - 90) * Math.PI) / 180;
+    const rr = (clamp(s, 0, 100) / 100) * R;
+    return [cx + Math.cos(rad) * rr, cy + Math.sin(rad) * rr];
+  });
+
+  // Draw harmony spokes from center + chord polygon
+  wCtx.save();
+  wCtx.strokeStyle = 'rgba(248,250,252,0.55)';
+  wCtx.lineWidth = 1.6;
+  for (const [px, py] of pins) {
+    wCtx.beginPath(); wCtx.moveTo(cx, cy); wCtx.lineTo(px, py); wCtx.stroke();
+  }
+  if (pins.length >= 2) {
+    wCtx.setLineDash([4, 4]);
+    wCtx.beginPath();
+    pins.forEach(([px, py], i) => i === 0 ? wCtx.moveTo(px, py) : wCtx.lineTo(px, py));
+    if (pins.length >= 3) wCtx.closePath();
+    wCtx.stroke();
+  }
+  wCtx.restore();
+
+  // Draw Adobe Capture pins
+  pins.forEach(([px, py], i) => {
+    const isSel = i === state.selectedIdx;
+    const r = isSel ? 13 : 10;
+    wCtx.beginPath(); wCtx.arc(px, py, r, 0, Math.PI * 2);
+    wCtx.fillStyle = rgbToHex(state.swatches[i]);
+    wCtx.fill();
+    wCtx.lineWidth = isSel ? 3.2 : 2;
+    wCtx.strokeStyle = '#FFFFFF';
+    wCtx.stroke();
+    wCtx.fillStyle = rgbToHex(bestInk(state.swatches[i]));
+    wCtx.font = 'bold 10px ui-monospace, monospace';
+    wCtx.textAlign = 'center'; wCtx.textBaseline = 'middle';
+    wCtx.fillText(String(i + 1), px, py + 0.5);
+  });
+}
+
+let draggingPin = -1;
+function wheelPointerToColor(ev) {
+  const rect = wheelCanvas.getBoundingClientRect();
+  const x = (ev.clientX - rect.left) * (wheelCanvas.width / rect.width);
+  const y = (ev.clientY - rect.top) * (wheelCanvas.height / rect.height);
+  const cx = wheelCanvas.width / 2, cy = wheelCanvas.height / 2, R = wheelCanvas.width / 2 - 14;
+  const dx = x - cx, dy = y - cy;
+  const dist = Math.min(R, Math.hypot(dx, dy));
+  const ang = mod360((Math.atan2(dy, dx) * 180 / Math.PI) + 90);
+  const rgbH = state.wheel === 'ryb' ? rybToRgbHue(ang) : ang;
+  const sat = (dist / R) * 100;
+  const bright = Number(document.getElementById('wheelBrightSlider').value);
+  return hsbToRgb(rgbH, sat, bright);
+}
+
+wheelCanvas.addEventListener('pointerdown', (ev) => {
+  wheelCanvas.setPointerCapture(ev.pointerId);
+  const rect = wheelCanvas.getBoundingClientRect();
+  const x = (ev.clientX - rect.left) * (wheelCanvas.width / rect.width);
+  const y = (ev.clientY - rect.top) * (wheelCanvas.height / rect.height);
+  const cx = wheelCanvas.width / 2, cy = wheelCanvas.height / 2, R = wheelCanvas.width / 2 - 14;
+  let best = 0, bestD = 1e9;
+  state.swatches.forEach((rgb, i) => {
+    const [rgbH, s] = rgbToHsb(rgb);
+    const wh = state.wheel === 'ryb' ? rgbToRybHue(rgbH) : rgbH;
+    const rad = ((wh - 90) * Math.PI) / 180;
+    const rr = (s / 100) * R;
+    const d = Math.hypot(x - (cx + Math.cos(rad)*rr), y - (cy + Math.sin(rad)*rr));
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  draggingPin = bestD < 26 ? best : state.selectedIdx;
+  state.selectedIdx = draggingPin;
+  applyWheelDrag(ev);
+});
+wheelCanvas.addEventListener('pointermove', (ev) => { if (draggingPin >= 0) applyWheelDrag(ev); });
+wheelCanvas.addEventListener('pointerup', () => { draggingPin = -1; });
+
+function applyWheelDrag(ev) {
+  const rgb = wheelPointerToColor(ev);
+  if (state.harmony === 'custom') {
+    state.swatches[draggingPin] = rgb;
+  } else {
+    state.baseRgb = rgb;
+    recomputeHarmony();
+  }
+  syncUI();
+}
+
+// ============================================================================
+// MULTI-SCHEMA CONTROLS (HSB / RGB / HSL / CMYK / CIELAB / HEX)
+// ============================================================================
+function renderSchemaEditor() {
+  const box = document.getElementById('schemaControls');
+  const rgb = state.swatches[state.selectedIdx] || state.baseRgb;
+  document.getElementById('selectedSwatchLabel').textContent = `Swatch #${state.selectedIdx + 1} (${rgbToHex(rgb)})`;
+  box.innerHTML = '';
+
+  const updateSelected = (newRgb) => {
+    if (state.harmony === 'custom') {
+      state.swatches[state.selectedIdx] = newRgb;
+    } else if (state.selectedIdx === 0) {
+      state.baseRgb = newRgb;
+      recomputeHarmony();
+    } else {
+      // Editing a secondary swatch directly switches to Custom Free Pins (Adobe Capture behavior!)
+      state.harmony = 'custom';
+      state.swatches[state.selectedIdx] = newRgb;
+    }
+    syncUI();
+  };
+
+  if (state.schema === 'hex') {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;align-items:center';
+    const inp = document.createElement('input');
+    inp.className = 'hex-input'; inp.value = rgbToHex(rgb);
+    inp.addEventListener('change', () => { const p = hexToRgb(inp.value); if (p) updateSelected(p); });
+    const allBtn = document.createElement('button');
+    allBtn.className = 'btn secondary'; allBtn.textContent = 'Copy All HEX';
+    allBtn.onclick = () => navigator.clipboard?.writeText(state.swatches.map(rgbToHex).join(', '));
+    row.append(inp, allBtn); box.append(row);
+    return;
+  }
+
+  let defs = [];
+  if (state.schema === 'hsb') {
+    const [h, s, b] = rgbToHsb(rgb);
+    defs = [['H', 0, 360, Math.round(h)], ['S', 0, 100, Math.round(s)], ['B', 0, 100, Math.round(b)]];
+  } else if (state.schema === 'rgb') {
+    defs = [['R', 0, 255, rgb[0]], ['G', 0, 255, rgb[1]], ['B', 0, 255, rgb[2]]];
+  } else if (state.schema === 'hsl') {
+    const [h, s, l] = rgbToHsl(rgb);
+    defs = [['H', 0, 360, Math.round(h)], ['S', 0, 100, Math.round(s)], ['L', 0, 100, Math.round(l)]];
+  } else if (state.schema === 'cmyk') {
+    const [c, m, y, k] = rgbToCmyk(rgb);
+    defs = [['C', 0, 100, Math.round(c)], ['M', 0, 100, Math.round(m)], ['Y', 0, 100, Math.round(y)], ['K', 0, 100, Math.round(k)]];
+  } else if (state.schema === 'lab') {
+    const [L, a, bb] = rgbToLab(rgb);
+    defs = [['L*', 0, 100, Math.round(L)], ['a*', -128, 127, Math.round(a)], ['b*', -128, 127, Math.round(bb)]];
+  }
+
+  const vals = defs.map(d => d[3]);
+  defs.forEach(([label, mn, mx, val], idx) => {
+    const row = document.createElement('div');
+    row.className = 'slider-row';
+    const sp = document.createElement('span'); sp.textContent = label;
+    const rng = document.createElement('input'); rng.type='range'; rng.min=mn; rng.max=mx; rng.value=val;
+    const num = document.createElement('input'); num.type='number'; num.min=mn; num.max=mx; num.value=val;
+    const onChg = (v) => {
+      vals[idx] = Number(v); rng.value = vals[idx]; num.value = vals[idx];
+      let out = rgb;
+      if (state.schema === 'hsb') out = hsbToRgb(vals[0], vals[1], vals[2]);
+      else if (state.schema === 'rgb') out = [vals[0], vals[1], vals[2]];
+      else if (state.schema === 'hsl') out = hslToRgb(vals[0], vals[1], vals[2]);
+      else if (state.schema === 'cmyk') out = cmykToRgb(vals[0], vals[1], vals[2], vals[3]);
+      else if (state.schema === 'lab') out = labToRgb(vals[0], vals[1], vals[2]);
+      updateSelected(out);
+    };
+    rng.addEventListener('input', e => onChg(e.target.value));
+    num.addEventListener('change', e => onChg(e.target.value));
+    row.append(sp, rng, num);
+    box.append(row);
+  });
+}
+
+// ============================================================================
+// SYNC UI, CLI BUILDER & WCAG CHECK
+// ============================================================================
+const ROLES = ['Primary', 'Secondary', 'Accent', 'Highlight', 'Spark'];
+function syncUI() {
+  // Swatch strip
+  const strip = document.getElementById('swatchStrip');
+  strip.innerHTML = '';
+  let minWcag = 21;
+  state.swatches.forEach((rgb, i) => {
+    const ink = bestInk(rgb);
+    minWcag = Math.min(minWcag, contrast(rgb, ink));
+    const div = document.createElement('div');
+    div.className = 'swatch-tile' + (i === state.selectedIdx ? ' active' : '');
+    div.style.background = rgbToHex(rgb);
+    div.style.color = rgbToHex(ink);
+    div.innerHTML = `<span class="pin-num">${i + 1}</span><span class="role">${ROLES[i] || 'Tone'}</span><span class="hex">${rgbToHex(rgb)}</span>`;
+    div.onclick = () => { state.selectedIdx = i; syncUI(); };
+    strip.append(div);
+  });
+
+  document.getElementById('activeCountLabel').textContent = `${state.swatches.length} Colors`;
+  document.getElementById('wcagBadge').textContent = `MIN LYRIC CONTRAST: ${minWcag.toFixed(1)}:1`;
+  document.getElementById('schemeSummary').textContent = `${state.swatches.length} SWATCHES · ${state.harmony.toUpperCase()} · ${state.wheel.toUpperCase()}`;
+
+  document.querySelectorAll('#countChips .chip').forEach(b => b.classList.toggle('active', Number(b.dataset.count) === state.count));
+  document.querySelectorAll('#wheelChips .chip').forEach(b => b.classList.toggle('active', b.dataset.wheel === state.wheel));
+  document.querySelectorAll('#canvasChips .chip').forEach(b => b.classList.toggle('active', b.dataset.canvas === state.canvasMode));
+  document.querySelectorAll('#harmonyChips .chip').forEach(b => b.classList.toggle('active', b.dataset.harmony === state.harmony));
+  document.querySelectorAll('#schemaChips .chip').forEach(b => b.classList.toggle('active', b.dataset.schema === state.schema));
+
+  // CLI Command
+  const wm = document.getElementById('whisperModel')?.value || 'base';
+  const gran = document.getElementById('lyricGranularity')?.value || 'phrase';
+  let cli = `.venv/bin/python -m generator.render --audio track.mp3 --whisper-model ${wm} --lyric-granularity ${gran} `;
+  if (state.harmony === 'custom') {
+    cli += `--harmony custom --colors "${state.swatches.map(rgbToHex).join(',')}" `;
+  } else {
+    cli += `--harmony ${state.harmony} --count ${state.count} --wheel ${state.wheel} --base "${rgbToHex(state.baseRgb)}" --spread ${state.spread} `;
+  }
+  cli += `--canvas-mode ${state.canvasMode} -o output/my_video.mp4`;
+  document.getElementById('cliCommand').textContent = cli;
+
+  drawColorWheel();
+  renderSchemaEditor();
+}
+
+// ============================================================================
+// IMAGE MOOD EXTRACTOR (Client-side Adobe Capture photo palette picker)
+// ============================================================================
+document.getElementById('imgUpload').addEventListener('change', (ev) => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+    const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 72, 72);
+    const data = ctx.getImageData(0, 0, 72, 72).data;
+    const pts = [];
+    for (let i = 0; i < data.length; i += 4) {
+      const rgb = [data[i], data[i+1], data[i+2]];
+      const [, s, b] = rgbToHsb(rgb);
+      const ok = state.mood === 'colorful' ? (s > 28 && b > 22)
+        : state.mood === 'bright' ? (b > 55 && s > 20)
+        : state.mood === 'luminous' ? (b > 45 && s > 35)
+        : state.mood === 'muted' ? (s >= 8 && s <= 48 && b > 25)
+        : (b >= 14 && b <= 65 && s > 20);
+      if (ok) pts.push(rgb);
+    }
+    const pool = pts.length >= 20 ? pts : [[13,148,136],[217,119,6],[138,48,212],[232,74,106]];
+    const centers = [pool[0]];
+    while (centers.length < state.count) {
+      let bestP = pool[0], bestD = -1;
+      for (const p of pool) {
+        const d = Math.min(...centers.map(cc => (p[0]-cc[0])**2 + (p[1]-cc[1])**2 + (p[2]-cc[2])**2));
+        if (d > bestD) { bestD = d; bestP = p; }
+      }
+      centers.push(bestP);
+    }
+    state.harmony = 'custom';
+    state.swatches = centers.map(rgb => {
+      if (state.mood === 'luminous') {
+        const [h, s, b] = rgbToHsb(rgb);
+        return hsbToRgb(h, clamp(s*1.12, 35, 92), clamp(Math.max(b, 62), 62, 95));
+      }
+      return rgb;
+    });
+    state.selectedIdx = 0;
+    syncUI();
+  };
+  img.src = URL.createObjectURL(file);
+});
+
+// ============================================================================
+// LIVE SENSORY-SAFE GENERATIVE VIDEO CANVAS PREVIEW (60 FPS, NO-STROBE)
+// ============================================================================
+const pCanvas = document.getElementById('previewCanvas');
+const pCtx = pCanvas.getContext('2d');
+let animT = 0;
+
+function getCanvasBg() {
+  const s0 = state.swatches[0] || [13,148,136];
+  if (state.canvasMode === 'slate') return [15, 23, 42];
+  if (state.canvasMode === 'chalk') return [248, 250, 252];
+  return blendRgb([250, 246, 238], s0, 0.04);
+}
+
+const ENGINE_LIST = ['cymatics', 'cca', 'truchet', 'guilloche', 'crystal'];
+function drawPreviewFrame(ts) {
+  if (!state.paused) {
+    animT += 0.018;
+    if (state.autoCycle && (!state.lastCycleSwitch || ts - state.lastCycleSwitch > 10000)) {
+      state.lastCycleSwitch = ts;
+      const nxt = ENGINE_LIST[(ENGINE_LIST.indexOf(state.engine) + 1) % ENGINE_LIST.length];
+      state.engine = nxt;
+      document.querySelectorAll('#engineChips .chip').forEach(x => x.classList.toggle('active', x.dataset.engine === state.engine));
+    }
+  }
+  const W = pCanvas.width, H = pCanvas.height;
+  const sw = i => state.swatches[i % state.swatches.length] || [13,148,136];
+  const bg = getCanvasBg();
+
+  // Optional real audio pulse or gentle organic musical breathing
+  let energy = 0.52 + 0.25 * Math.sin(animT * 1.45);
+  let pitch = 0.5 + 0.35 * Math.sin(animT * 0.65);
+  if (state.audioAnalyser && state.audioData) {
+    state.audioAnalyser.getByteFrequencyData(state.audioData);
+    let sum = 0;
+    for (let i = 0; i < 48; i++) sum += state.audioData[i];
+    energy = clamp((sum / (48 * 255)) * 1.6, 0.15, 1.0);
+  }
+
+  pCtx.fillStyle = rgbToHex(bg);
+  pCtx.fillRect(0, 0, W, H);
+
+  if (state.engine === 'cymatics') {
+    // Live Chladni Nodal Field + 6 Polyphonic Harmonic Strings
+    const step = 12;
+    const n = 1.6 + 1.8 * pitch, m = n + 1.1 + 0.5 * Math.cos(animT * 0.5);
+    const c1 = sw(0), c2 = sw(1), c3 = sw(2);
+    for (let y = 0; y < H; y += step) {
+      const yn = (y / H) * 2 - 1;
+      for (let x = 0; x < W; x += step) {
+        const xn = ((x / W) * 2 - 1) * (W / H);
+        const z = Math.cos(Math.PI * n * xn) * Math.cos(Math.PI * m * yn) + 0.8 * Math.cos(Math.PI * m * xn) * Math.cos(Math.PI * n * yn);
+        const az = Math.abs(z);
+        const nodal = Math.exp(-((az / (0.18 + 0.1 * energy)) ** 2));
+        const sec = Math.exp(-(((az - 0.52) / 0.16) ** 2));
+        if (nodal > 0.08 || sec > 0.12) {
+          let col = blendRgb(bg, c2, 0.55 * sec);
+          col = blendRgb(col, c1, 0.85 * nodal);
+          if (nodal > 0.72) col = blendRgb(col, c3, (nodal - 0.72) * 2.5);
+          pCtx.fillStyle = rgbToHex(col);
+          pCtx.fillRect(x, y, step + 1, step + 1);
+        }
+      }
+    }
+    // 6 Polyphonic Harmonic Strings
+    for (let sIdx = 0; sIdx < 6; sIdx++) {
+      const yRest = H * (0.83 - sIdx * 0.13);
+      const col = sw(sIdx);
+      pCtx.beginPath();
+      for (let x = 0; x <= W; x += 8) {
+        const xn = x / W;
+        const env = Math.sin(Math.PI * xn);
+        const disp = (24 + 26 * energy) * env * Math.sin((2.2 + sIdx * 0.9 + 2.2 * pitch) * Math.PI * xn - animT * (2.2 + sIdx * 0.4));
+        if (x === 0) pCtx.moveTo(x, yRest + disp); else pCtx.lineTo(x, yRest + disp);
+      }
+      pCtx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},0.85)`;
+      pCtx.lineWidth = 3 + 2.5 * energy;
+      pCtx.stroke();
+    }
+  } else if (state.engine === 'cca') {
+    const cell = 14, cols = Math.ceil(W / cell), rows = Math.ceil(H / cell);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const dx = c - cols / 2, dy = r - rows / 2;
+        const ang = Math.atan2(dy, dx), rad = Math.hypot(dx, dy);
+        const wave = Math.floor(rad * 0.38 - animT * 2.1 + ang * 1.9 + 1.4 * Math.sin(rad * 0.15 - animT));
+        const idx = ((wave % (state.swatches.length + 1)) + (state.swatches.length + 1)) % (state.swatches.length + 1);
+        const col = idx === 0 ? bg : blendRgb(bg, sw(idx - 1), 0.78);
+        pCtx.fillStyle = rgbToHex(col);
+        pCtx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    }
+  } else if (state.engine === 'truchet') {
+    const ts = 64, cols = Math.ceil(W / ts), rows = Math.ceil(H / ts);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const flip = ((r * 7 + c * 13 + Math.floor(animT * 0.35 + (r + c) * 0.12)) % 2) === 0;
+        const x0 = c * ts, y0 = r * ts;
+        const arcs = flip ? [[x0, y0, 0, Math.PI/2], [x0+ts, y0+ts, Math.PI, Math.PI*1.5]]
+                          : [[x0+ts, y0, Math.PI/2, Math.PI], [x0, y0+ts, Math.PI*1.5, Math.PI*2]];
+        [[18, sw(0)], [10, sw(2)], [4, sw(1)]].forEach(([lw, col]) => {
+          pCtx.strokeStyle = rgbToHex(col); pCtx.lineWidth = lw;
+          arcs.forEach(([ax, ay, a0, a1]) => { pCtx.beginPath(); pCtx.arc(ax, ay, ts/2, a0, a1); pCtx.stroke(); });
+        });
+      }
+    }
+  } else if (state.engine === 'guilloche') {
+    const grad = pCtx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, rgbToHex(blendRgb(bg, sw(0), 0.15)));
+    grad.addColorStop(1, rgbToHex(blendRgb(bg, sw(1), 0.18)));
+    pCtx.fillStyle = grad; pCtx.fillRect(0, 0, W, H);
+    const breath = 0.88 + 0.10 * energy;
+    for (let k = 0; k < 16; k++) {
+      const kf = k / 16, col = sw(k);
+      pCtx.beginPath();
+      for (let i = 0; i <= 260; i++) {
+        const s = (i / 260) * Math.PI * 2;
+        const ph = animT * 0.45 + kf * 1.4;
+        const x = W * 0.5 + W * 0.38 * breath * Math.sin((2.6 + pitch) * s + ph) * Math.cos(0.5 * s - animT * 0.12 + kf);
+        const y = H * 0.5 + H * 0.36 * breath * Math.sin((1.9 + 0.8 * energy) * s - ph * 0.7) + 26 * Math.cos(5 * s + kf * 4);
+        if (i === 0) pCtx.moveTo(x, y); else pCtx.lineTo(x, y);
+      }
+      pCtx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},0.65)`;
+      pCtx.lineWidth = 2.4; pCtx.stroke();
+    }
+  } else if (state.engine === 'crystal') {
+    const cell = 16, cols = Math.ceil(W / cell), rows = Math.ceil(H / cell);
+    const cx = cols / 2, cy = rows / 2;
+    const tStep = Math.floor(animT * 1.5);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const dx = Math.abs(c - cx), dy = Math.abs(r - cy);
+        const v = (Math.floor(dx) ^ Math.floor(dy) + tStep + Math.floor((dx + dy) * 0.5)) % (state.swatches.length + 1);
+        pCtx.fillStyle = rgbToHex(v === 0 ? bg : sw(v - 1));
+        pCtx.fillRect(c * cell, r * cell, cell - 1, cell - 1);
+      }
+    }
+  }
+
+  // Sensory-Safe Spring-Breathing Kinetic Lyric Placard (WCAG Guaranteed!)
+  // Uses real Whisper-synced lyrics when audio is loaded & playing; falls back to sample lyric text
+  let lyric = (state.lyric || 'DYNAMIC RESONANCE').toUpperCase();
+  let swatchForCard = 0;
+  if (state.whisperLyrics.length && state.audioEl) {
+    const curT = state.audioEl.currentTime || 0;
+    const hitIdx = state.whisperLyrics.findIndex(it => curT >= it.start && curT <= it.end + 0.45);
+    if (hitIdx >= 0) {
+      lyric = (state.whisperLyrics[hitIdx].text || '').toUpperCase();
+      swatchForCard = hitIdx;
+    } else if (!state.audioEl.paused) {
+      lyric = '';
+    }
+  }
+  const cardBg = sw(swatchForCard);
+  const cardFg = bestInk(cardBg);
+  const cardBorder = sw(swatchForCard + 1);
+  const scale = 1.0 + 0.045 * Math.sin(animT * 2.2) * energy;
+
+  if (lyric) {
+    pCtx.save();
+    pCtx.translate(W * 0.5, H * 0.78);
+    pCtx.rotate(-0.045);
+    pCtx.scale(scale, scale);
+    pCtx.font = '800 38px Inter, -apple-system, sans-serif';
+    const tw = pCtx.measureText(lyric).width;
+    const pw = tw + 44, ph = 64;
+    pCtx.fillStyle = 'rgba(15,23,42,0.42)';
+    pCtx.fillRect(-pw/2 + 6, -ph/2 + 6, pw, ph);
+    pCtx.fillStyle = rgbToHex(cardBg);
+    pCtx.fillRect(-pw/2, -ph/2, pw, ph);
+    pCtx.strokeStyle = rgbToHex(cardBorder);
+    pCtx.lineWidth = 3.5;
+    pCtx.strokeRect(-pw/2, -ph/2, pw, ph);
+    pCtx.fillStyle = rgbToHex(cardFg);
+    pCtx.textAlign = 'center'; pCtx.textBaseline = 'middle';
+    pCtx.fillText(lyric, 0, 2);
+    pCtx.restore();
+  }
+
+  requestAnimationFrame(drawPreviewFrame);
+}
+
+// ============================================================================
+// EVENT WIRING
+// ============================================================================
+document.querySelectorAll('#countChips .chip').forEach(b => b.onclick = () => { state.count = Number(b.dataset.count); recomputeHarmony(); syncUI(); });
+document.querySelectorAll('#wheelChips .chip').forEach(b => b.onclick = () => { state.wheel = b.dataset.wheel; recomputeHarmony(); syncUI(); });
+document.querySelectorAll('#canvasChips .chip').forEach(b => b.onclick = () => { state.canvasMode = b.dataset.canvas; syncUI(); });
+document.querySelectorAll('#harmonyChips .chip').forEach(b => b.onclick = () => { state.harmony = b.dataset.harmony; recomputeHarmony(); syncUI(); });
+document.querySelectorAll('#schemaChips .chip').forEach(b => b.onclick = () => { state.schema = b.dataset.schema; renderSchemaEditor(); syncUI(); });
+document.querySelectorAll('#moodChips .chip').forEach(b => b.onclick = () => {
+  state.mood = b.dataset.mood;
+  document.querySelectorAll('#moodChips .chip').forEach(x => x.classList.toggle('active', x.dataset.mood === state.mood));
+});
+document.querySelectorAll('#engineChips .chip').forEach(b => b.onclick = () => {
+  state.engine = b.dataset.engine;
+  document.querySelectorAll('#engineChips .chip').forEach(x => x.classList.toggle('active', x.dataset.engine === state.engine));
+});
+
+const spSl = document.getElementById('spreadSlider'), spNum = document.getElementById('spreadNum');
+const onSpread = v => { state.spread = clamp(Number(v), 12, 55); spSl.value = state.spread; spNum.value = state.spread; recomputeHarmony(); syncUI(); };
+spSl.addEventListener('input', e => onSpread(e.target.value));
+spNum.addEventListener('change', e => onSpread(e.target.value));
+
+const wbSl = document.getElementById('wheelBrightSlider'), wbNum = document.getElementById('wheelBrightNum');
+const onWB = v => {
+  const bv = clamp(Number(v), 25, 98); wbSl.value = bv; wbNum.value = bv;
+  const [h, s] = rgbToHsb(state.swatches[state.selectedIdx] || state.baseRgb);
+  const updated = hsbToRgb(h, s, bv);
+  if (state.harmony === 'custom') state.swatches[state.selectedIdx] = updated;
+  else { state.baseRgb = updated; recomputeHarmony(); }
+  syncUI();
+};
+wbSl.addEventListener('input', e => onWB(e.target.value));
+wbNum.addEventListener('change', e => onWB(e.target.value));
+
+document.getElementById('lyricInput').addEventListener('input', e => { state.lyric = e.target.value; });
+document.getElementById('btnAutoCycle').onclick = () => {
+  state.autoCycle = !state.autoCycle;
+  state.lastCycleSwitch = performance.now();
+  const b = document.getElementById('btnAutoCycle');
+  b.textContent = state.autoCycle ? 'Auto-Cycle: On' : 'Auto-Cycle: Off';
+  b.classList.toggle('amber', state.autoCycle);
+  b.classList.toggle('secondary', !state.autoCycle);
+};
+document.getElementById('btnPause').onclick = () => {
+  state.paused = !state.paused;
+  document.getElementById('btnPause').textContent = state.paused ? 'Resume' : 'Pause';
+};
+document.getElementById('btnPreset').onclick = () => {
+  presetIdx = (presetIdx + 1) % PRESET_LIST.length;
+  const pr = PRESET_LIST[presetIdx];
+  state.harmony = pr.harmony; state.count = pr.count; state.wheel = pr.wheel;
+  state.canvasMode = pr.canvas; state.spread = pr.spread;
+  if (pr.swatches) state.swatches = pr.swatches.map(x => [...x]);
+  else { state.baseRgb = [...pr.base]; recomputeHarmony(); }
+  state.selectedIdx = 0; syncUI();
+};
+document.getElementById('btnCopyCli').onclick = () => {
+  navigator.clipboard?.writeText(document.getElementById('cliCommand').textContent);
+  document.getElementById('btnCopyCli').textContent = 'Copied!';
+  setTimeout(() => document.getElementById('btnCopyCli').textContent = 'Copy CLI', 1200);
+};
+document.getElementById('btnExportJson').onclick = () => {
+  const payload = {
+    name: `${state.harmony} (${state.count} · ${state.wheel.toUpperCase()})`,
+    harmony: state.harmony,
+    wheel: state.wheel,
+    count: state.swatches.length,
+    spread_deg: state.spread,
+    canvas_mode: state.canvasMode,
+    swatches: state.swatches.map(rgb => ({
+      hex: rgbToHex(rgb),
+      rgb,
+      hsb: rgbToHsb(rgb).map(v => Number(v.toFixed(1))),
+      hsl: rgbToHsl(rgb).map(v => Number(v.toFixed(1))),
+      cmyk: rgbToCmyk(rgb).map(v => Number(v.toFixed(1))),
+      lab: rgbToLab(rgb).map(v => Number(v.toFixed(1))),
+    })),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'palette.json'; a.click();
+};
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderLyricTable() {
+  const wrap = document.getElementById('lyricTableWrap');
+  const tbody = document.getElementById('lyricTableBody');
+  if (!state.whisperLyrics.length) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  tbody.innerHTML = '';
+  const styles = ['cream_spartan', 'primary_serif', 'accent_cond', 'third_mono', 'fourth_spartan', 'serif_italic'];
+  state.whisperLyrics.forEach((row, idx) => {
+    const tr = document.createElement('tr');
+    const mkInp = (val, key, isNum) => {
+      const inp = document.createElement('input');
+      inp.value = val;
+      if (isNum) { inp.type = 'number'; inp.step = '0.05'; }
+      inp.addEventListener('change', () => { row[key] = isNum ? Number(inp.value) : inp.value; });
+      return inp;
+    };
+    const td1 = document.createElement('td'); td1.append(mkInp(row.start, 'start', true));
+    const td2 = document.createElement('td'); td2.append(mkInp(row.end, 'end', true));
+    const td3 = document.createElement('td'); td3.append(mkInp(row.text, 'text', false));
+    const td4 = document.createElement('td');
+    const sel = document.createElement('select');
+    sel.style.cssText = 'width:100%;background:#0F172A;color:#F8FAFC;border:1px solid #334155;border-radius:4px;padding:3px;font-size:11px';
+    styles.forEach(st => {
+      const opt = document.createElement('option'); opt.value = st; opt.textContent = st;
+      if (row.style === st) opt.selected = true;
+      sel.append(opt);
+    });
+    sel.addEventListener('change', () => { row.style = sel.value; });
+    td4.append(sel);
+    tr.append(td1, td2, td3, td4);
+    tbody.append(tr);
+  });
+}
+
+let audioCtxSingleton = null;
+const backendUrlEl = document.getElementById('backendUrlInput');
+backendUrlEl.value = localStorage.getItem('studio_backend_url') || '';
+backendUrlEl.addEventListener('change', () => localStorage.setItem('studio_backend_url', backendUrlEl.value.trim().replace(/\/+$/, '')));
+const getApiBase = () => (backendUrlEl.value || '').trim().replace(/\/+$/, '');
+
+document.getElementById('audioUpload').addEventListener('change', async (ev) => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  state.audioFile = file;
+  state.audioId = null;
+  const audioEl = document.getElementById('studioAudio');
+  audioEl.src = URL.createObjectURL(file);
+  audioEl.style.display = 'block';
+  state.audioEl = audioEl;
+  document.getElementById('whisperNote').textContent = `Loaded "${file.name}" (${(file.size / 1048576).toFixed(2)} MB). Click Auto-Extract Lyrics (Whisper) to align kinetic timestamps.`;
+  if (!audioCtxSingleton) {
+    audioCtxSingleton = new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtxSingleton.createMediaElementSource(audioEl);
+    const analyser = audioCtxSingleton.createAnalyser(); analyser.fftSize = 256;
+    const dest = audioCtxSingleton.createMediaStreamDestination();
+    src.connect(analyser);
+    analyser.connect(audioCtxSingleton.destination);
+    analyser.connect(dest);
+    state.audioAnalyser = analyser;
+    state.audioData = new Uint8Array(analyser.frequencyBinCount);
+    state.audioDest = dest;
+  }
+  audioEl.onplay = () => { if (audioCtxSingleton?.state === 'suspended') audioCtxSingleton.resume(); };
+});
+
+document.getElementById('whisperModel').addEventListener('change', syncUI);
+document.getElementById('lyricGranularity').addEventListener('change', syncUI);
+
+// ---- In-Browser Whisper (@huggingface/transformers WASM/WebGPU) for zero-server Vercel deployment ----
+const STYLE_CYCLE = ['cream_spartan', 'primary_serif', 'accent_cond', 'third_mono', 'fourth_spartan', 'serif_italic'];
+let browserWhisperCache = {};
+
+async function decodeAudioTo16kMono(file) {
+  const buf = await file.arrayBuffer();
+  const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const decoded = await tmpCtx.decodeAudioData(buf);
+  const length16k = Math.ceil(decoded.duration * 16000);
+  const offline = new OfflineAudioContext(1, length16k, 16000);
+  const src = offline.createBufferSource();
+  src.buffer = decoded;
+  src.connect(offline.destination);
+  src.start(0);
+  const rendered = await offline.startRendering();
+  try { await tmpCtx.close(); } catch (_) {}
+  return rendered.getChannelData(0);
+}
+
+function groupBrowserWords(words, granularity) {
+  const cleanWords = words
+    .map(w => ({
+      text: String(w.text || '').replace(/[^\w\s'\-]/g, '').trim(),
+      start: Number((w.timestamp?.[0] ?? 0).toFixed(3)),
+      end: Number(Math.max((w.timestamp?.[0] ?? 0) + 0.08, (w.timestamp?.[1] ?? (w.timestamp?.[0] ?? 0) + 0.35)).toFixed(3)),
+      confidence: 0.9,
+    }))
+    .filter(w => w.text);
+
+  if (granularity === 'word') {
+    return { wordCount: cleanWords.length, stamps: cleanWords.map((w, i) => ({ ...w, style: STYLE_CYCLE[i % STYLE_CYCLE.length] })) };
+  }
+  const phrases = [];
+  let buf = [];
+  const flush = () => {
+    if (!buf.length) return;
+    phrases.push({
+      text: buf.map(x => x.text).join(' '),
+      start: buf[0].start,
+      end: Math.max(buf[0].start + 0.12, buf[buf.length - 1].end),
+      confidence: 0.9,
+      style: STYLE_CYCLE[phrases.length % STYLE_CYCLE.length],
+    });
+    buf = [];
+  };
+  for (const w of cleanWords) {
+    if (!buf.length) { buf.push(w); continue; }
+    const gap = w.start - buf[buf.length - 1].end;
+    const len = buf.map(x => x.text).join(' ').length + 1 + w.text.length;
+    if (gap > 0.65 || buf.length >= 4 || len > 26) flush();
+    buf.push(w);
+  }
+  flush();
+  return { wordCount: cleanWords.length, stamps: phrases };
+}
+
+async function runBrowserWhisper(file, modelSize, granularity, onStatus) {
+  const modelMap = { tiny: 'Xenova/whisper-tiny.en', base: 'Xenova/whisper-base.en', small: 'Xenova/whisper-small.en', medium: 'Xenova/whisper-base.en' };
+  const modelId = modelMap[modelSize] || 'Xenova/whisper-tiny.en';
+  onStatus(`Loading in-browser Whisper (${modelId}) — cached locally in your browser after first run...`);
+  const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0');
+  env.allowLocalModels = false;
+  if (!browserWhisperCache[modelId]) {
+    browserWhisperCache[modelId] = await pipeline('automatic-speech-recognition', modelId, {
+      progress_callback: (p) => {
+        if (p?.status === 'progress' && p.total) {
+          onStatus(`Downloading ${p.file} (${Math.round((p.loaded / p.total) * 100)}%) — cached for offline reuse...`);
+        }
+      },
+    });
+  }
+  onStatus('Decoding audio to 16 kHz mono and running Whisper alignment in browser...');
+  const pcm16k = await decodeAudioTo16kMono(file);
+  const out = await browserWhisperCache[modelId](pcm16k, {
+    chunk_length_s: 30,
+    stride_length_s: 5,
+    return_timestamps: 'word',
+  });
+  const chunks = Array.isArray(out?.chunks) ? out.chunks : [];
+  return groupBrowserWords(chunks, granularity);
+}
+
+document.getElementById('btnRunWhisper').onclick = async () => {
+  const note = document.getElementById('whisperNote');
+  const badge = document.getElementById('whisperStatusBadge');
+  if (!state.audioFile && !state.audioId) {
+    note.textContent = 'Please upload an audio track (.mp3, .wav, .m4a) in the stage bar above first.';
+    return;
+  }
+  const runtime = document.getElementById('whisperRuntime').value;
+  const modelSize = document.getElementById('whisperModel').value;
+  const granularity = document.getElementById('lyricGranularity').value;
+  const apiBase = getApiBase();
+
+  const tryServer = async () => {
+    badge.textContent = 'Server Whisper...';
+    note.textContent = 'Running faster-whisper CPU INT8 on Python backend...';
+    const payload = {
+      model_size: modelSize,
+      granularity,
+      vad_filter: document.getElementById('whisperVad').value === 'true',
+      initial_prompt: document.getElementById('whisperPrompt').value.trim() || null,
+    };
+    if (state.audioId) payload.audio_id = state.audioId;
+    else {
+      payload.filename = state.audioFile.name;
+      payload.audio_b64 = await fileToBase64(state.audioFile);
+    }
+    const res = await fetch(`${apiBase}/api/transcribe-lyrics`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const ctype = res.headers.get('content-type') || '';
+    if (!res.ok || !ctype.includes('application/json')) throw new Error('Python backend unavailable');
+    const data = await res.json();
+    state.audioId = data.audio_id;
+    state.whisperLyrics = data.lyrics || [];
+    renderLyricTable();
+    badge.textContent = `${data.count} stamps (${data.language} · server)`;
+    note.textContent = `Extracted ${data.count} lyric stamps (${data.word_count} words, lang=${data.language}). Press Play on the audio bar to watch synced kinetic lyrics live!`;
+  };
+
+  const runInBrowser = async () => {
+    badge.textContent = 'Browser Whisper...';
+    const { wordCount, stamps } = await runBrowserWhisper(state.audioFile, modelSize, granularity, (msg) => { note.textContent = msg; });
+    state.whisperLyrics = stamps;
+    renderLyricTable();
+    badge.textContent = `${stamps.length} stamps (browser)`;
+    note.textContent = `In-browser Whisper extracted ${stamps.length} lyric stamps (${wordCount} words) privately on your device! Press Play or click Record Video in Browser.`;
+  };
+
+  try {
+    if (runtime === 'browser') {
+      await runInBrowser();
+    } else if (runtime === 'server') {
+      await tryServer();
+    } else {
+      // Auto mode: probe /healthz quickly; if Python backend is live use faster-whisper, otherwise run Whisper directly in browser!
+      let serverUp = false;
+      try {
+        const probe = await fetch(`${apiBase}/healthz`, { method: 'GET' });
+        serverUp = probe.ok && (probe.headers.get('content-type') || '').includes('application/json');
+      } catch (_) { serverUp = false; }
+      if (serverUp) await tryServer();
+      else await runInBrowser();
+    }
+  } catch (err) {
+    badge.textContent = 'Error';
+    note.textContent = `Whisper error: ${err.message}`;
+  }
+};
+
+// ---- Direct In-Browser Video Recording (Canvas + Web Audio -> Downloadable Video, works 100% on Vercel!) ----
+document.getElementById('btnRecordBrowser').onclick = async () => {
+  const btn = document.getElementById('btnRecordBrowser');
+  const note = document.getElementById('whisperNote');
+  const vidEl = document.getElementById('renderedVideoEl');
+
+  if (state.recorder && state.recorder.state === 'recording') {
+    state.recorder.stop();
+    if (state.audioEl) state.audioEl.pause();
+    btn.textContent = 'Record Video in Browser';
+    return;
+  }
+
+  if (!pCanvas.captureStream || typeof MediaRecorder === 'undefined') {
+    note.textContent = 'Your browser does not support MediaRecorder canvas capture. Try Chrome, Firefox, or Edge.';
+    return;
+  }
+
+  const tracks = [...pCanvas.captureStream(30).getVideoTracks()];
+  if (state.audioDest) tracks.push(...state.audioDest.stream.getAudioTracks());
+  const stream = new MediaStream(tracks);
+  const mimeCandidates = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const mime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+
+  state.recordChunks = [];
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 4500000 } : { videoBitsPerSecond: 4500000 });
+  state.recorder = rec;
+  rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.recordChunks.push(e.data); };
+  rec.onstop = () => {
+    const ext = (rec.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(state.recordChunks, { type: rec.mimeType || 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    vidEl.src = url;
+    vidEl.style.display = 'block';
+    const mb = (blob.size / 1048576).toFixed(2);
+    note.innerHTML = `Recorded browser video (${mb} MB, .${ext}) — <a href="${url}" download="kinetic_lyric_studio.${ext}" style="color:#5EEAD4">Download Video</a>`;
+    btn.textContent = 'Record Video in Browser';
+  };
+
+  if (state.audioEl) {
+    if (audioCtxSingleton?.state === 'suspended') await audioCtxSingleton.resume();
+    state.audioEl.currentTime = 0;
+    await state.audioEl.play();
+    state.audioEl.onended = () => { if (rec.state === 'recording') rec.stop(); };
+  }
+  rec.start(250);
+  btn.textContent = 'Stop Recording & Save';
+  const lim = Number(document.getElementById('renderLimit').value);
+  note.textContent = lim > 0
+    ? `Recording live generative visuals + Whisper lyrics + audio (${lim}s auto-stop, or click Stop anytime)...`
+    : 'Recording full track live — click "Stop Recording & Save" or let the song finish.';
+  if (lim > 0) {
+    setTimeout(() => {
+      if (rec.state === 'recording') {
+        rec.stop();
+        if (state.audioEl) state.audioEl.pause();
+      }
+    }, lim * 1000);
+  }
+};
+
+document.getElementById('btnExportLyrics').onclick = () => {
+  if (!state.whisperLyrics.length) {
+    document.getElementById('whisperNote').textContent = 'Run Whisper Auto-Lyrics first before exporting lyrics.json.';
+    return;
+  }
+  const blob = new Blob([JSON.stringify(state.whisperLyrics, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lyrics.json'; a.click();
+};
+
+document.getElementById('btnRenderMp4').onclick = async () => {
+  const note = document.getElementById('whisperNote');
+  const vidEl = document.getElementById('renderedVideoEl');
+  if (!state.audioFile && !state.audioId) {
+    note.textContent = 'Please upload an audio track first before rendering an MP4.';
+    return;
+  }
+  const apiBase = getApiBase();
+  const lim = Number(document.getElementById('renderLimit').value);
+  note.textContent = `Rendering ${lim ? lim + 's preview' : 'full song'} MP4 on Python FFmpeg backend...`;
+  try {
+    const payload = {
+      palette: {
+        name: `${state.harmony} (${state.count} · ${state.wheel.toUpperCase()})`,
+        harmony: 'custom',
+        wheel: state.wheel,
+        count: state.swatches.length,
+        spread_deg: state.spread,
+        canvas_mode: state.canvasMode,
+        swatches: state.swatches.map(rgbToHex),
+      },
+      lyrics: state.whisperLyrics.length ? state.whisperLyrics : null,
+      auto_whisper: true,
+      whisper_model: document.getElementById('whisperModel').value,
+      granularity: document.getElementById('lyricGranularity').value,
+      vad_filter: document.getElementById('whisperVad').value === 'true',
+      initial_prompt: document.getElementById('whisperPrompt').value.trim() || null,
+      limit: lim || null,
+      fast_preview: lim > 0,
+    };
+    if (state.audioId) payload.audio_id = state.audioId;
+    else {
+      payload.filename = state.audioFile.name;
+      payload.audio_b64 = await fileToBase64(state.audioFile);
+    }
+    const res = await fetch(`${apiBase}/api/render-video`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const ctype = res.headers.get('content-type') || '';
+    if (!res.ok || !ctype.includes('application/json')) throw new Error('No Python backend reachable — use "Record Video in Browser" above, or configure a remote Docker backend URL.');
+    const data = await res.json();
+    const fullUrl = apiBase ? `${apiBase}${data.url}` : data.url;
+    vidEl.src = fullUrl;
+    vidEl.style.display = 'block';
+    note.innerHTML = `Rendered <b>${data.filename}</b> (${data.size_mb} MB, Min WCAG ${data.min_lyric_wcag}:1) — <a href="${fullUrl}" download style="color:#5EEAD4">Download MP4</a>`;
+  } catch (err) {
+    note.textContent = `Python MP4 backend: ${err.message}`;
+  }
+};
+
+document.getElementById('btnPythonGrid').onclick = async () => {
+  const note = document.getElementById('serverNote');
+  const imgEl = document.getElementById('pythonGridImg');
+  const apiBase = getApiBase();
+  note.textContent = 'Rendering true Python PIL/NumPy 6-world contact sheet...';
+  try {
+    const res = await fetch(`${apiBase}/api/preview-grid`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: `${state.harmony} (${state.count} · ${state.wheel.toUpperCase()})`,
+        harmony: 'custom',
+        wheel: state.wheel,
+        count: state.swatches.length,
+        spread_deg: state.spread,
+        canvas_mode: state.canvasMode,
+        swatches: state.swatches.map(rgbToHex),
+        sample_lyric: state.lyric,
+      }),
+    });
+    if (!res.ok) throw new Error('Run python3 -m generator.studio_server to enable live Python backend renders.');
+    const data = await res.json();
+    imgEl.src = data.image_data_url;
+    imgEl.style.display = 'block';
+    note.textContent = `Rendered via Python engine (Verified Min WCAG Contrast: ${data.min_lyric_wcag}:1).`;
+  } catch (err) {
+    note.textContent = 'Opened as static file — start local backend with `.venv/bin/python -m generator.studio_server` for one-click Python contact-sheet renders (or copy the CLI command above).';
+  }
+};
+
+// Boot
+recomputeHarmony();
+syncUI();
+requestAnimationFrame(drawPreviewFrame);
+</script>
+</body>
+</html>

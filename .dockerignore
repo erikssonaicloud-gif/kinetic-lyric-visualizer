@@ -1,0 +1,13 @@
+.git/
+.venv/
+.vercel/
+__pycache__/
+output/
+ssl/
+tests/
+*.mp3
+*.mp4
+*.wav
+*.m4a
+*.png
+*.jpg

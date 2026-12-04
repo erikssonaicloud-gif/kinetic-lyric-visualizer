@@ -21,6 +21,33 @@ Audio-reactive kinetic lyric engine and live visualizer built with Python (`fast
 
 ---
 
+## Unified Generative Video Studio & Adobe Capture Color Harmony (`generator/`)
+
+Built on top of the sensory-safe, no-strobe v3 music-reactive engine (`CCA macro-spirals`, `Gray-Scott Reaction-Diffusion`, `Kaleidoscopic Crystal Automaton`, `Chladni Guitar Cymatics + 6 Polyphonic Strings`, `Truchet Ribbons`, `Guilloché Harmonics`, and collision-free kinetic lyric placards):
+
+- **Adobe Capture–Style Multi-Color Harmony Selector (`generator/color_harmony.py` & `generator/studio/index.html`):**
+  - Choose **2, 3, 4, or 5** swatch schemes across **10 harmony rules** (`analogous`, `complementary`, `split_complementary`, `triad`, `tetrad_square`, `tetrad_rectangle`, `compound`, `monochromatic`, `shades`, `custom` free pins).
+  - Switch between **RYB Artist Wheel** and **RGB Digital Wheel**, and edit any swatch across synchronized **HSB/Wheel, RGB, HSL, CMYK, CIELAB, and HEX** schemas.
+  - Extract 2–5 swatch mood palettes (`luminous`, `colorful`, `bright`, `muted`, `deep`) directly from cover art or film stills.
+  - Enforces **WCAG ≥ 4.5:1 lyric contrast** and **100% no-strobe sensory safety** across `lifted`, `slate`, and `chalk` canvas groundings.
+- **Whisper Auto-Lyrics (`generator/lyrics.py` + Studio UI):**
+  - Automatic CPU INT8 `faster-whisper` word or 2–4 word phrase alignment (runs automatically whenever `--lyrics` is omitted, or via one-click **Auto-Extract Lyrics (Whisper)** inside the Studio UI).
+  - Music-aware default (`vad_filter=False` so singing over loud guitars isn't clipped), optional lyrics/title vocabulary hints (`--whisper-prompt`), live editable timestamp table, real-time audio-synced lyric preview, and one-click MP4 rendering.
+
+```bash
+# Launch the interactive Adobe Capture Color Harmony + Whisper Auto-Lyrics Studio
+.venv/bin/python -m generator.studio_server --port 8787
+
+# Render a 6-world contact sheet in any Adobe Capture harmony
+.venv/bin/python -m generator.render --preview-grid output/harmony_sheet.png \
+  --harmony split_complementary --count 4 --wheel ryb --base "#0D9488" --spread 32
+
+# Auto-transcribe with Whisper + render MP4 in one command (no manual lyrics.json needed!)
+.venv/bin/python -m generator.render --audio track.mp3 \
+  --whisper-model base --lyric-granularity phrase \
+  --harmony tetrad_square --count 4 --wheel ryb --base "#8E3BE0" -o output/video.mp4
+```
+
 ## Local Development & Live Server
 
 To run the dual HTTP (`8090`) and HTTPS (`8443`) local server:
