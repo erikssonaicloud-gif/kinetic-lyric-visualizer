@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import {
   SCENE_TOOL
 } from "../visual-director-tool.mjs";
@@ -7,25 +8,24 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "POST");
     return res.status(405).end();
   }
-  // REQUIRED:
-  // Replace this with verified server-side authentication.
-  // Never trust a user ID supplied by the browser.
-  const userId = null;
-  if (!userId) {
-    return res.status(401).json({
-      error: "Authentication required."
-    });
-  }
-  if (!process.env.NUANCE_API_KEY) {
+  const expectedCode = process.env.BANDMATE_ACCESS_CODE;
+  if (!expectedCode || expectedCode.length < 24 || !process.env.NUANCE_API_KEY) {
     return res.status(503).json({
-      error: "Nuance is not configured."
+      error: "Bandmate is missing a server setting. Scene preview is available."
     });
   }
+  const code = req.headers["x-bandmate-access-code"];
+  const digest = value => createHash("sha256").update(value).digest();
+  if (typeof code !== "string" || !timingSafeEqual(digest(code), digest(expectedCode))) {
+    return res.status(401).json({ error: "Enter your Bandmate access code." });
+  }
+  const userId = "kinetic-bandmate-owner";
   try {
     const response = await fetch(
       "https://api.nuancelabs.ai/session-tokens",
       {
         method: "POST",
+        signal: AbortSignal.timeout(10000),
         headers: {
           Authorization:
             `Bearer ${process.env.NUANCE_API_KEY}`,
@@ -75,8 +75,9 @@ If rejected, explain why without claiming success.
       }
     );
     if (!response.ok) {
+      console.warn("Nuance session token request failed", response.status);
       return res.status(502).json({
-        error: "Nuance session could not be created."
+        error: "Nuance declined the session request. Check the API key and account settings."
       });
     }
     const result = await response.json();

@@ -288,6 +288,32 @@
       font-family: monospace;
       pointer-events: none;
     }
+    #studioDialog {
+      width: min(1200px, calc(100% - 24px));
+      height: calc(100dvh - 24px);
+      max-width: none;
+      max-height: none;
+      box-sizing: border-box;
+      padding: 0;
+      overflow: hidden;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 12px;
+    }
+    #studioDialog[open] {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    #studioDialog::backdrop { background: rgba(2, 6, 23, .75); }
+    .studio-dialog-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+    }
+    #studioFrame { width: 100%; height: 100%; border: 0; }
   </style>
 </head>
 <body>
@@ -309,7 +335,7 @@
       </button>
     </div>
 
-    <a href="/studio" class="btn btn-amber" style="text-decoration:none;margin-bottom:12px;">
+    <a id="openStudio" href="/studio" class="btn btn-amber" style="text-decoration:none;margin-bottom:12px;">
       Open Adobe Capture + Whisper Video Studio &rarr;
     </a>
 
@@ -383,7 +409,28 @@
 
   <canvas id="canvas"></canvas>
 
+  <dialog id="studioDialog" aria-labelledby="studioDialogTitle">
+    <div class="studio-dialog-toolbar">
+      <strong id="studioDialogTitle">Adobe Capture + Whisper Studio</strong>
+      <form method="dialog">
+        <button class="btn btn-amber" autofocus>Back to visualizer</button>
+      </form>
+    </div>
+    <iframe id="studioFrame" title="Adobe Capture and Whisper Video Studio"></iframe>
+  </dialog>
   <script>
+    const studioLink = document.getElementById('openStudio');
+    const studioDialog = document.getElementById('studioDialog');
+    const studioFrame = document.getElementById('studioFrame');
+    studioLink.addEventListener('click', event => {
+      if (typeof studioDialog.showModal !== 'function' ||
+          event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (!studioFrame.hasAttribute('src')) studioFrame.src = studioLink.href;
+      if (!studioDialog.open) studioDialog.showModal();
+    });
+    studioDialog.addEventListener('close', () => studioLink.focus());
+
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
     const hud = document.getElementById('hud');

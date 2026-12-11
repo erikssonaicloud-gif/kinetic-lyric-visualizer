@@ -11,7 +11,7 @@ let disconnecting = false;
 let sending = false;
 let frame = 0;
 let lastFrame = 0;
-let connecting = false;
+let connectionAttempt = null;
 const stage = document.createElement("section");
 stage.id = "nuance-bandmate";
 stage.innerHTML = `
@@ -22,7 +22,13 @@ stage.innerHTML = `
     style="display:none"></video>
   <audio id="bandmate-voice" autoplay></audio>
   <div class="bandmate-controls">
-    <button id="bandmate-connect">Bandmate</button>
+    <button id="bandmate-toggle" aria-expanded="false" aria-controls="bandmate-panel">Bandmate</button>
+    <div id="bandmate-panel" hidden>
+    <form id="bandmate-session">
+      <label for="bandmate-code">Access code</label>
+      <input id="bandmate-code" type="password" autocomplete="off" maxlength="256">
+      <button id="bandmate-connect">Connect</button>
+    </form>
     <button id="bandmate-preview" aria-expanded="false">Preview scene</button>
     <form id="bandmate-presets" hidden></form>
     <button id="bandmate-director" disabled>
@@ -30,18 +36,19 @@ stage.innerHTML = `
     </button>
     <button id="bandmate-mute" disabled>Mute</button>
     <button id="bandmate-reset">Reset</button>
-    <div id="bandmate-command-panel" hidden>
+    <form id="bandmate-command-panel" hidden>
       <input id="bandmate-command"
         aria-label="Visual direction"
         maxlength="500"
         placeholder="Describe a visual direction"
         autocomplete="off">
       <button id="bandmate-send">Ask</button>
-    </div>
+    </form>
     <button id="bandmate-approve" hidden>
       Apply proposed scene
     </button>
     <div id="bandmate-status" role="status"></div>
+    </div>
   </div>
 `;
 document.body.appendChild(stage);
@@ -87,6 +94,10 @@ style.textContent = `
   .bandmate-controls button:disabled {
     opacity: .45;
   }
+  #bandmate-panel {
+    max-height: min(50dvh, 360px);
+    overflow-y: auto;
+  }
   #bandmate-status {
     padding: 4px;
     color: #CBD5E1;
@@ -131,6 +142,7 @@ previewApply.textContent = "Apply preview";
 presets.append(previewApply);
 el("bandmate-preview").onclick = () => {
   presets.hidden = !presets.hidden;
+  el("bandmate-preview").textContent = presets.hidden ? "Preview scene" : "Close preview";
   el("bandmate-preview").setAttribute("aria-expanded", String(!presets.hidden));
 };
 presets.onsubmit = event => {
@@ -312,6 +324,8 @@ async function setDirector(enabled) {
 async function disconnect() {
   if (disconnecting) return;
   disconnecting = true;
+  connectionAttempt?.abort();
+  connectionAttempt = null;
   el("bandmate-connect").disabled = true;
   directorEnabled = false;
   clearProposal();
@@ -326,42 +340,56 @@ async function disconnect() {
   }
   video.srcObject = null;
   audio.srcObject = null;
-  el("bandmate-connect").textContent = "Bandmate";
+  el("bandmate-connect").textContent = "Connect";
   el("bandmate-director").disabled = true;
   el("bandmate-director").textContent = "Director: Off";
   el("bandmate-mute").disabled = true;
   el("bandmate-command-panel").hidden = true;
   disconnecting = false;
-  el("bandmate-connect").disabled = connecting;
+  el("bandmate-connect").disabled = false;
   status("Bandmate disconnected.");
 }
 async function connect() {
-  if (connecting) return;
-  connecting = true;
-  el("bandmate-connect").disabled = true;
+  if (connectionAttempt || disconnecting) return;
+  const code = el("bandmate-code").value;
+  if (!code) {
+    status("Enter your Bandmate access code.");
+    el("bandmate-code").focus();
+    return;
+  }
+  const attempt = new AbortController();
+  connectionAttempt = attempt;
+  el("bandmate-connect").textContent = "Cancel";
   try {
-    status("Connecting to Nuance...");
+    status("Requesting a Nuance session…");
+    async function getToken() {
+      const response = await fetch("/api/nuance-token", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-Bandmate-Access-Code": code },
+        signal: attempt.signal
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || typeof result.token !== "string") {
+        throw new Error(result.error || `Nuance session request failed (HTTP ${response.status}).`);
+      }
+      return result.token;
+    }
+    // Confirm session authorization before the SDK can prompt for media.
+    let firstToken = await getToken();
+    if (attempt.signal.aborted) return;
     const { createNuanceConversation } =
-      await import(
-        "https://esm.sh/@nuancelabs/js-sdk@0.40.0"
-      );
-    // Ask only for a short-lived session token.
-    // Never put your Nuance API key here.
+      await import("https://esm.sh/@nuancelabs/js-sdk@0.40.0");
+    if (attempt.signal.aborted) return;
+    status("Connecting to Nuance. Allow microphone access if prompted.");
     const c = createNuanceConversation({
       token: async () => {
-        const response = await fetch(
-          "/api/nuance-token",
-          {
-            method: "POST",
-            credentials: "same-origin"
-          }
-        );
-        if (!response.ok) {
-          throw new Error(response.status === 401
-            ? "Bandmate requires server-side authentication. Scene preview is available."
-            : "Could not authorize the Bandmate session.");
+        if (firstToken) {
+          const token = firstToken;
+          firstToken = null;
+          return token;
         }
-        return (await response.json()).token;
+        return getToken();
       },
       mediaDevices: {
         cameraEnabled: false
@@ -420,15 +448,24 @@ async function connect() {
     el("bandmate-mute").disabled = false;
     status("Connected. Director is off.");
   } catch (error) {
+    if (attempt.signal.aborted) return;
     await disconnect();
     status(error.message || "Connection failed.");
   } finally {
-    connecting = false;
-    el("bandmate-connect").disabled = false;
+    if (connectionAttempt === attempt) connectionAttempt = null;
   }
 }
-el("bandmate-connect").onclick = () => {
-  void (conversation ? disconnect() : connect());
+el("bandmate-session").onsubmit = event => {
+  event.preventDefault();
+  void (conversation || connectionAttempt ? disconnect() : connect());
+};
+el("bandmate-toggle").onclick = () => {
+  const panel = el("bandmate-panel");
+  panel.hidden = !panel.hidden;
+  const toggle = el("bandmate-toggle");
+  toggle.setAttribute("aria-expanded", String(!panel.hidden));
+  toggle.textContent = panel.hidden ? "Bandmate" : "Close Bandmate";
+  if (panel.hidden && (conversation || connectionAttempt)) void disconnect();
 };
 el("bandmate-director").onclick = () => {
   void setDirector(!directorEnabled);
@@ -438,7 +475,8 @@ el("bandmate-mute").onclick = () => {
   el("bandmate-mute").textContent =
     audio.muted ? "Unmute" : "Mute";
 };
-el("bandmate-send").onclick = async () => {
+el("bandmate-command-panel").onsubmit = async event => {
+  event.preventDefault();
   if (!conversation || !directorEnabled || sending) return;
   const active = conversation;
   const input = el("bandmate-command");
@@ -446,6 +484,7 @@ el("bandmate-send").onclick = async () => {
   if (!text) return;
   clearProposal();
   sending = true;
+  status("Sending visual direction…");
   el("bandmate-send").disabled = true;
   try {
     await active.sendInterfaceEvent({
@@ -453,7 +492,7 @@ el("bandmate-send").onclick = async () => {
       item: {
         type: "message",
         role: "user",
-        content: [{ type: "input_text", text }]
+        content: text
       }
     });
     if (conversation !== active || !directorEnabled) return;

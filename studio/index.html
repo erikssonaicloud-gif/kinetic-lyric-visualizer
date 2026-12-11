@@ -96,6 +96,12 @@
 </head>
 <body>
 <div class="app">
+  <nav id="studioReturn" aria-label="Visualizer" style="margin-bottom:12px">
+    <a class="btn" href="/">Back to visualizer</a>
+  </nav>
+  <script>
+    if (window.self !== window.top) document.getElementById('studioReturn').hidden = true;
+  </script>
   <header>
     <div class="brand">
       <span class="eyebrow">Magnum Opus · Studio B · Adobe Capture Color Engine</span>
