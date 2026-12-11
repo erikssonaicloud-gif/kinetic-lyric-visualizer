@@ -418,6 +418,45 @@
     let visualMode = 'smooth'; // 'smooth' | 'glow' | 'glitch'
     let shakeAmount = 0.0;     // 0 = rock-steady, 1 = slight vibration
 
+    let directorScene = null;
+    const directorMotionFactors = { low: 0.4, medium: 0.7, high: 1.0 };
+    const directorPalettes = {
+      calm: "13,148,136",
+      dreamy: "129,140,248",
+      bold: "217,119,6",
+      playful: "45,212,191",
+      dramatic: "190,100,45"
+    };
+    window.KineticDirector = {
+      apply(scene) {
+        if (!Object.hasOwn(directorPalettes, scene?.mood) ||
+            !Object.hasOwn(directorMotionFactors, scene?.motion_energy) ||
+            !['standard', 'accent', 'spotlight'].includes(scene?.lyric_emphasis)) {
+          return { ok: false, message: 'Unsupported visual scene.' };
+        }
+        const comfortLock = visualMode === "smooth";
+        directorScene = {
+          ...scene,
+          motion_energy: comfortLock
+            ? "low"
+            : scene.motion_energy
+        };
+        return {
+          ok: true,
+          applied: { ...directorScene },
+          comfort_mode: visualMode,
+          shake_amount: shakeAmount,
+          adjustment:
+            directorScene.motion_energy !== scene.motion_energy
+              ? "Motion limited by Strobe-Free mode."
+              : null
+        };
+      },
+      reset() {
+        directorScene = null;
+      }
+    };
+
     function setVisualMode(mode) {
       visualMode = mode;
       [modeSmoothBtn, modeGlowBtn, modeGlitchBtn].forEach(b => {
@@ -682,7 +721,8 @@
             canvas.width / 2, canvas.height / 2, 20,
             canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) * 0.45
           );
-          glowGrad.addColorStop(0, `rgba(13, 148, 136, ${maxAlpha})`); // Soft Signal Teal
+          const haloColor = directorScene ? directorPalettes[directorScene.mood] : '13,148,136';
+          glowGrad.addColorStop(0, `rgba(${haloColor}, ${maxAlpha})`);
           glowGrad.addColorStop(0.7, `rgba(217, 119, 6, ${maxAlpha * 0.35})`); // Faint Resonant Amber
           glowGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
           ctx.fillStyle = glowGrad;
@@ -713,7 +753,10 @@
 
         // Smooth spring scale: gentle 1.0 to 1.15 scale on beat (no jarring jump)
         const baseSize = Math.min(canvas.width, canvas.height) * 0.11;
-        const scale = 1.0 + (0.14 * beatPop) + (0.06 * harmonicPop);
+        const motionFactor = directorScene
+          ? (visualMode === 'smooth' ? 0.4 : directorMotionFactors[directorScene.motion_energy])
+          : 1.0;
+        const scale = 1.0 + (0.14 * beatPop * motionFactor) + (0.06 * harmonicPop * motionFactor);
         let currentSize = baseSize * scale;
 
         // Dynamic auto-fit: ensure massive words like ANTIDISESTABLISHMENTARIAN fit cleanly on screen
@@ -750,6 +793,14 @@
 
         // Crisp Chalk White foreground — ALWAYS legible, never flashing inverted
         ctx.fillStyle = "#F8FAFC";
+        if (directorScene?.lyric_emphasis === 'accent') {
+          ctx.shadowColor = `rgba(${directorPalettes[directorScene.mood]}, 0.35)`;
+          ctx.shadowBlur = Math.min(12, 12 * harmonicPop);
+        }
+        if (directorScene?.lyric_emphasis === 'spotlight') {
+          ctx.shadowColor = 'rgba(248,250,252,0.25)';
+          ctx.shadowBlur = 12;
+        }
         ctx.fillText(activeText, cx, cy);
 
         ctx.restore();
@@ -790,5 +841,6 @@
       ctx.restore();
     }
   </script>
+  <script type="module" src="./nuance-bandmate.mjs"></script>
 </body>
 </html>
