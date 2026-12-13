@@ -361,7 +361,7 @@ async function connect() {
   connectionAttempt = attempt;
   el("bandmate-connect").textContent = "Cancel";
   try {
-    status("Requesting a Nuance session…");
+    status("Loading Nuance…");
     async function getToken() {
       const response = await fetch("/api/nuance-token", {
         method: "POST",
@@ -375,22 +375,12 @@ async function connect() {
       }
       return result.token;
     }
-    // Confirm session authorization before the SDK can prompt for media.
-    let firstToken = await getToken();
-    if (attempt.signal.aborted) return;
     const { createNuanceConversation } =
       await import("https://esm.sh/@nuancelabs/js-sdk@0.40.0");
     if (attempt.signal.aborted) return;
-    status("Connecting to Nuance. Allow microphone access if prompted.");
+    status("Requesting a Nuance session…");
     const c = createNuanceConversation({
-      token: async () => {
-        if (firstToken) {
-          const token = firstToken;
-          firstToken = null;
-          return token;
-        }
-        return getToken();
-      },
+      token: getToken,
       mediaDevices: {
         cameraEnabled: false
       },
@@ -433,9 +423,14 @@ async function connect() {
         status("Bandmate ready.");
       }
       if (event.type === "session-ended") {
-        void disconnect();
+        console.warn("Nuance session ended", event.reason);
+        const reason = typeof event.reason === "string" ? event.reason : "";
+        void disconnect().then(() => {
+          status(reason ? `Nuance ended the session: ${reason}` : "Nuance ended the session.");
+        });
       }
     });
+    status("Connecting to Nuance. Allow microphone access if prompted.");
     await c.connect();
     if (conversation !== c) return;
     // Start with conversational microphone muted.
