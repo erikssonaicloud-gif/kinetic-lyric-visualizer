@@ -1,23 +1,17 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import {
   SCENE_TOOL
 } from "../visual-director-tool.mjs";
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).end();
   }
-  const expectedCode = process.env.BANDMATE_ACCESS_CODE;
-  if (!expectedCode || expectedCode.length < 24 || !process.env.NUANCE_API_KEY) {
+  if (!process.env.NUANCE_API_KEY) {
     return res.status(503).json({
-      error: "Bandmate is missing a server setting. Scene preview is available."
+      error: "Bandmate is missing NUANCE_API_KEY. Scene preview is available."
     });
-  }
-  const code = req.headers["x-bandmate-access-code"];
-  const digest = value => createHash("sha256").update(value).digest();
-  if (typeof code !== "string" || !timingSafeEqual(digest(code), digest(expectedCode))) {
-    return res.status(401).json({ error: "Enter your Bandmate access code." });
   }
   const userId = "kinetic-bandmate-owner";
   try {
