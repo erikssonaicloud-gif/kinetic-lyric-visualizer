@@ -2,8 +2,10 @@ import {
   SCENE_TOOL,
   validScene
 } from "./visual-director-tool.mjs";
+
 let conversation = null;
 let directorEnabled = false;
+let micMuted = false;
 let pendingScene = null;
 let changingDirector = false;
 let resetPending = false;
@@ -12,6 +14,9 @@ let sending = false;
 let frame = 0;
 let lastFrame = 0;
 let connectionAttempt = null;
+let wakeLock = null;
+let keepAliveCtx = null;
+
 const stage = document.createElement("section");
 stage.id = "nuance-bandmate";
 stage.innerHTML = `
@@ -34,6 +39,7 @@ stage.innerHTML = `
     <button id="bandmate-director" disabled>
       Director: Off
     </button>
+    <button id="bandmate-mic" disabled>Mic: On</button>
     <button id="bandmate-mute" disabled>Mute</button>
     <button id="bandmate-reset">Reset</button>
     <form id="bandmate-command-panel" hidden>
@@ -52,6 +58,7 @@ stage.innerHTML = `
   </div>
 `;
 document.body.appendChild(stage);
+
 const style = document.createElement("style");
 style.textContent = `
   #nuance-bandmate {
@@ -119,6 +126,7 @@ style.textContent = `
   }
 `;
 document.head.appendChild(style);
+
 const el = id => document.getElementById(id);
 const presets = el("bandmate-presets");
 const sceneFields = {
@@ -126,6 +134,7 @@ const sceneFields = {
   motion_energy: "Motion",
   lyric_emphasis: "Lyrics"
 };
+
 for (const [name, label] of Object.entries(sceneFields)) {
   const field = document.createElement("label");
   field.textContent = label + " ";
@@ -137,14 +146,17 @@ for (const [name, label] of Object.entries(sceneFields)) {
   field.append(select);
   presets.append(field);
 }
+
 const previewApply = document.createElement("button");
 previewApply.textContent = "Apply preview";
 presets.append(previewApply);
+
 el("bandmate-preview").onclick = () => {
   presets.hidden = !presets.hidden;
   el("bandmate-preview").textContent = presets.hidden ? "Preview scene" : "Close preview";
   el("bandmate-preview").setAttribute("aria-expanded", String(!presets.hidden));
 };
+
 presets.onsubmit = event => {
   event.preventDefault();
   clearProposal();
@@ -157,9 +169,85 @@ const canvas = el("bandmate-avatar");
 const ctx = canvas.getContext("2d", {
   willReadFrequently: true
 });
+
 const status = message => {
   el("bandmate-status").textContent = message;
 };
+
+async function startKeepAlive() {
+  if ("wakeLock" in navigator && !wakeLock) {
+    try {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => {
+        wakeLock = null;
+      });
+    } catch {}
+  }
+  if (!keepAliveCtx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      keepAliveCtx = new AudioCtx();
+      keepAliveCtx.onstatechange = () => {
+        if (keepAliveCtx && keepAliveCtx.state === "suspended" && conversation) {
+          void keepAliveCtx.resume().catch(() => {});
+        }
+      };
+    }
+  }
+  if (keepAliveCtx && keepAliveCtx.state === "suspended") {
+    await keepAliveCtx.resume().catch(() => {});
+  }
+}
+
+async function stopKeepAlive() {
+  if (wakeLock) {
+    try {
+      await wakeLock.release();
+    } catch {}
+    wakeLock = null;
+  }
+  if (keepAliveCtx) {
+    try {
+      await keepAliveCtx.close();
+    } catch {}
+    keepAliveCtx = null;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && conversation) {
+    void startKeepAlive();
+  }
+});
+
+async function probeMicrophone() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("Browser does not support microphone capture (requires HTTPS or localhost).");
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+      }
+    });
+  } catch (err) {
+    if (err.name === "OverconstrainedError") {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } else if (err.name === "NotFoundError") {
+      throw new Error("No microphone input found (NotFoundError). Check PipeWire/pavucontrol input profile.");
+    } else if (err.name === "NotAllowedError") {
+      throw new Error("Microphone permission denied by browser or OS settings.");
+    } else {
+      throw new Error(`Microphone error (${err.name}): ${err.message}`);
+    }
+  } finally {
+    stream?.getTracks().forEach(track => track.stop());
+  }
+}
+
 // Chroma-key compositor.
 // Only dominant green is removed.
 // Non-green video remains visible as a framed fallback.
@@ -207,6 +295,7 @@ function composite(timestamp) {
   }
   ctx.putImageData(image, 0, 0);
 }
+
 function applyScene(args) {
   if (!validScene(args)) {
     return {
@@ -222,9 +311,11 @@ function applyScene(args) {
   }
   return window.KineticDirector.apply(args);
 }
+
 function reportScene(result) {
   status(result.ok ? result.adjustment || "Scene applied." : result.message);
 }
+
 function clearProposal(message = "Visual change canceled.") {
   if (!pendingScene) return;
   clearTimeout(pendingScene.timer);
@@ -236,6 +327,7 @@ function clearProposal(message = "Visual change canceled.") {
     message
   });
 }
+
 async function handleTool(call) {
   if (!directorEnabled) {
     return {
@@ -270,6 +362,7 @@ async function handleTool(call) {
     );
   });
 }
+
 el("bandmate-approve").onclick = () => {
   if (!pendingScene || !directorEnabled) return;
   const proposal = pendingScene;
@@ -288,6 +381,7 @@ el("bandmate-approve").onclick = () => {
   proposal.resolve(result);
   reportScene(result);
 };
+
 async function setDirector(enabled) {
   if (!conversation || changingDirector) return;
   const active = conversation;
@@ -321,16 +415,19 @@ async function setDirector(enabled) {
     }
   }
 }
-async function disconnect() {
+
+async function disconnect(customStatus = "Bandmate disconnected.") {
   if (disconnecting) return;
   disconnecting = true;
   connectionAttempt?.abort();
   connectionAttempt = null;
   el("bandmate-connect").disabled = true;
   directorEnabled = false;
+  micMuted = false;
   clearProposal();
   cancelAnimationFrame(frame);
   canvas.hidden = true;
+  await stopKeepAlive();
   const old = conversation;
   conversation = null;
   if (old) {
@@ -343,15 +440,18 @@ async function disconnect() {
   el("bandmate-connect").textContent = "Connect";
   el("bandmate-director").disabled = true;
   el("bandmate-director").textContent = "Director: Off";
+  el("bandmate-mic").disabled = true;
+  el("bandmate-mic").textContent = "Mic: On";
   el("bandmate-mute").disabled = true;
   el("bandmate-command-panel").hidden = true;
   disconnecting = false;
   el("bandmate-connect").disabled = false;
-  status("Bandmate disconnected.");
+  if (customStatus !== null) status(customStatus);
 }
+
 async function connect() {
   if (connectionAttempt || disconnecting) return;
-  const code = el("bandmate-code").value;
+  const code = el("bandmate-code").value.trim();
   if (!code) {
     status("Enter your Bandmate access code.");
     el("bandmate-code").focus();
@@ -361,6 +461,10 @@ async function connect() {
   connectionAttempt = attempt;
   el("bandmate-connect").textContent = "Cancel";
   try {
+    status("Checking microphone…");
+    await probeMicrophone();
+    if (attempt.signal.aborted) return;
+
     status("Loading Nuance…");
     async function getToken() {
       const response = await fetch("/api/nuance-token", {
@@ -370,14 +474,18 @@ async function connect() {
         signal: attempt.signal
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || typeof result.token !== "string") {
-        throw new Error(result.error || `Nuance session request failed (HTTP ${response.status}).`);
+      if (!response.ok || typeof result.token !== "string" || !result.token) {
+        throw new Error(
+          result.error || `Nuance session request failed (HTTP ${response.status} ${response.statusText}).`
+        );
       }
       return result.token;
     }
+
     const { createNuanceConversation } =
       await import("https://esm.sh/@nuancelabs/js-sdk@0.40.0");
     if (attempt.signal.aborted) return;
+
     status("Requesting a Nuance session…");
     const c = createNuanceConversation({
       token: getToken,
@@ -388,6 +496,7 @@ async function connect() {
       maxSessionSeconds: 300
     });
     conversation = c;
+
     c.onToolCall(async call => {
       if (conversation !== c) return;
       let result;
@@ -405,6 +514,7 @@ async function connect() {
         status("Could not deliver the tool result.");
       }
     });
+
     c.onChange(event => {
       if (conversation !== c) return;
       if (event.type === "tracks-changed") {
@@ -420,40 +530,52 @@ async function connect() {
         if (videoTrack) frame = requestAnimationFrame(composite);
       }
       if (event.type === "avatar-presented") {
-        status("Bandmate ready.");
+        status("Bandmate ready. Mic is live.");
       }
       if (event.type === "session-ended") {
         console.warn("Nuance session ended", event.reason);
         const reason = typeof event.reason === "string" ? event.reason : "";
-        void disconnect().then(() => {
-          status(reason ? `Nuance ended the session: ${reason}` : "Nuance ended the session.");
-        });
+        void disconnect(
+          reason ? `Nuance ended the session: ${reason}` : "Nuance ended the session."
+        );
       }
     });
+
     status("Connecting to Nuance. Allow microphone access if prompted.");
     await c.connect();
     if (conversation !== c) return;
-    // Start with conversational microphone muted.
-    // The initial director prototype uses typed commands.
-    await c.user.muteAudio();
+
+    // Keep user microphone active and prevent OS/browser suspension.
+    await startKeepAlive();
+    if (typeof c.user?.unmuteAudio === "function") {
+      await c.user.unmuteAudio();
+    }
+    micMuted = false;
+
     await c.setTools([]);
     if (conversation !== c) return;
+
     el("bandmate-connect").textContent = "Disconnect";
     el("bandmate-director").disabled = false;
+    el("bandmate-mic").disabled = false;
+    el("bandmate-mic").textContent = "Mic: On";
     el("bandmate-mute").disabled = false;
-    status("Connected. Director is off.");
+    status("Connected. Mic is on; Director is off.");
   } catch (error) {
     if (attempt.signal.aborted) return;
-    await disconnect();
-    status(error.message || "Connection failed.");
+    console.error("Bandmate connection error:", error);
+    const errorMessage = error?.message || "Connection failed.";
+    await disconnect(errorMessage);
   } finally {
     if (connectionAttempt === attempt) connectionAttempt = null;
   }
 }
+
 el("bandmate-session").onsubmit = event => {
   event.preventDefault();
   void (conversation || connectionAttempt ? disconnect() : connect());
 };
+
 el("bandmate-toggle").onclick = () => {
   const panel = el("bandmate-panel");
   panel.hidden = !panel.hidden;
@@ -462,14 +584,38 @@ el("bandmate-toggle").onclick = () => {
   toggle.textContent = panel.hidden ? "Bandmate" : "Close Bandmate";
   if (panel.hidden && (conversation || connectionAttempt)) void disconnect();
 };
+
 el("bandmate-director").onclick = () => {
   void setDirector(!directorEnabled);
 };
+
+el("bandmate-mic").onclick = async () => {
+  if (!conversation?.user) return;
+  const targetMuted = !micMuted;
+  el("bandmate-mic").disabled = true;
+  try {
+    if (targetMuted) {
+      await conversation.user.muteAudio();
+    } else {
+      await conversation.user.unmuteAudio();
+    }
+    micMuted = targetMuted;
+    el("bandmate-mic").textContent = micMuted ? "Mic: Off" : "Mic: On";
+    status(micMuted ? "Microphone muted." : "Microphone active.");
+  } catch (err) {
+    console.error("Failed to toggle mic:", err);
+    status("Could not toggle microphone state.");
+  } finally {
+    if (conversation) el("bandmate-mic").disabled = false;
+  }
+};
+
 el("bandmate-mute").onclick = () => {
   audio.muted = !audio.muted;
   el("bandmate-mute").textContent =
     audio.muted ? "Unmute" : "Mute";
 };
+
 el("bandmate-command-panel").onsubmit = async event => {
   event.preventDefault();
   if (!conversation || !directorEnabled || sending) return;
@@ -500,6 +646,7 @@ el("bandmate-command-panel").onsubmit = async event => {
     el("bandmate-send").disabled = false;
   }
 };
+
 el("bandmate-reset").onclick = () => {
   clearProposal();
   window.KineticDirector?.reset();
